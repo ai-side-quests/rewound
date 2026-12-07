@@ -1,0 +1,49 @@
+# Rewound
+
+*Your year in music, from your own iPhone and iTunes library.*
+
+Rewound is a small Windows app for people who own their music. It tracks iPhone and iTunes play counts
+over time and turns them into a year-in-review recap, like Spotify Wrapped but without the Spotify.
+It also keeps iTunes and iPhone playlists in step, and lets friends compare their years, including
+friends who use Spotify.
+
+> **Status:** early development. Nothing to install yet.
+
+## What it will do
+
+- **Rewind your year:** minutes listened, top songs, artists, albums and genres, your year month by month,
+  new discoveries, your most "obsessed" songs, and more.
+- **Playlists that sync both ways:** playlists made on your iPhone come back to iTunes, with no more
+  "(from iPhone)" copies.
+- **Rewound playlists:** your Top 50 and other recaps as real playlists on your phone.
+- **Library health:** finds missing files, songs that only exist in the cloud, and damaged MP3s.
+- **Compare with friends:** share a small highlights file, or import a friend's Spotify data download.
+
+## Requirements
+
+- Windows 10 or 11 (64-bit)
+- **iTunes for Windows**, installed from [apple.com](https://www.apple.com/itunes/download/win64), not the
+  Microsoft Store. The Store apps Apple Music, Apple Devices and Apple TV stop iTunes from managing music,
+  so Rewound works only with iTunes.
+- An iPhone you sync with iTunes (by cable or Wi-Fi)
+
+## Privacy
+
+Everything stays on your PC. Rewound has no server, account or uploads. It only **reads** from your
+iPhone and never writes to it. Changes to iTunes (play counts, playlists) are always shown to you first.
+
+## Development
+
+See [SPEC.md](SPEC.md) for the design and [NOTES.md](NOTES.md) for what was learned building the
+prototype.
+
+Built with C# and .NET 10. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```powershell
+dotnet build
+dotnet test
+```
+
+## License
+
+[MIT](LICENSE)

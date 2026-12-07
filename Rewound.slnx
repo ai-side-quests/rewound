@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Rewound.Cli/Rewound.Cli.csproj" />
+    <Project Path="src/Rewound.Device/Rewound.Device.csproj" />
+  </Folder>
+</Solution>

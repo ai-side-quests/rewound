@@ -1,0 +1,273 @@
+# Rewound — Specification
+
+*Your year in music, from your own iPhone and iTunes library.*
+
+Rewound is a small Windows app that tracks iPhone/iTunes play counts over time and turns them into a
+Spotify-Wrapped-style recap, keeps iTunes and iPhone playlists in step without manual cleanup, and
+lets friends compare years — including friends who use Spotify.
+
+- **Users:** a personal project for two people, each on their own PC with their own library.
+- **Repo:** `github.com/ai-side-quests/rewound` (public). Only code goes in the repo — never anyone's data.
+- **License:** MIT. (The original plan was Python with the GPL-3.0 library `pymobiledevice3`; switching to C#
+  with our own iPhone reader removed that requirement.)
+- **Read `NOTES.md` before writing code.** It records everything learned while building the prototype,
+  including several traps (Apple Music app, cloud-only tracks, iOS schema changes).
+- `reference/` holds the working prototype (C# report generator + `iphone_music.py`). Reuse its logic; don't copy its structure.
+
+---
+
+## 1. Users and setup
+
+| | User A (owner) | User B |
+|---|---|---|
+| PC | own PC | own PC (separate) |
+| Library | iTunes for Windows (desktop installer, not the Store app) | iTunes for Windows |
+| Subscription | none (no Apple Music, no iTunes Match) | none |
+| Sync | cable/Wi-Fi sync through iTunes, selected playlists | same |
+| Listens on | iPhone only | iPhone, maybe some on PC |
+
+Assume non-technical users for everything except installation of iTunes itself.
+
+## 2. Platform and stack
+
+- **Windows 10/11, x64.**
+- **C# / .NET 10 (LTS)**, published **self-contained** (users don't install .NET), distributed with an **Inno Setup** installer.
+- **iPhone access:** Rewound's own read-only client, `src/Rewound.Device`, with no third-party library:
+  usbmux (Apple Mobile Device Service, `127.0.0.1:27015`, installed by iTunes) → lockdown session using the
+  pair record iTunes already made → AFC, open-for-read only. It never pairs and never writes. Proven against
+  a real iPhone on iOS 27 (12/2026); see NOTES §9.
+- **iTunes access:** COM interop with the iTunes type library (`iTunes.Application`).
+- **UI:** **WPF** window hosting **WebView2** (already on Win10/11) with an HTML/CSS/JS front end. Lets the Wrapped pages reuse the report styling.
+- **Tray:** WinForms `NotifyIcon`. Notifications via Windows toast notifications.
+- **Storage:** one SQLite database per profile (`Microsoft.Data.Sqlite`) + plain files for exports.
+- **Images:** SkiaSharp renders share cards (no headless browser).
+- **MP3 repair:** TagLib# for tags + a small frame scanner in C# (see §10). Do not bundle ffmpeg.
+- **OCR (Spotify screenshots):** `Windows.Media.Ocr` through the Windows SDK projection.
+
+Keep the installed footprint small and dependencies few; no heavy third-party UI component suites.
+
+## 3. Install, first run, updates
+
+### Installer (Inno Setup)
+- Per-user install, no admin prompt: `PrivilegesRequired=lowest`, install to `{localappdata}\Programs\Rewound`.
+- Start Menu shortcut, uninstaller registered in Settings > Apps, fixed `AppId` so new versions upgrade in place.
+- Final page checkbox: **"Run Rewound in the system tray when Windows starts"** (HKCU `Run` key). Same toggle in Settings.
+- Unsigned. README must explain SmartScreen: *More info → Run anyway*.
+
+### First-run checks (wizard)
+1. **iTunes installed?** Check for iTunes (`HKLM\SOFTWARE\Apple Computer, Inc.\iTunes` or `iTunes.exe` under Program Files) **and** the *Apple Mobile Device Service*. If missing, explain and open `https://www.apple.com/itunes/download/win64` (desktop installer, not Microsoft Store).
+2. **Conflicting Apple apps?** If the Store apps **Apple Music**, **Apple Devices** or **Apple TV** are installed (`Get-AppxPackage AppleInc.*`), warn clearly: they restrict iTunes to podcasts/audiobooks. Offer to open Settings > Apps. (See NOTES §1.)
+3. **Profile:** name (e.g. "Alex"), data folder (default `Documents\Rewound`), link phone (plug in → shows device name → "This is my phone").
+4. **First snapshot** + optional **migration** from the prototype (see §12).
+5. **Playlist health check** (see §9) and **library health scan** (see §10), both optional.
+
+### Updates
+- On start and once a day in tray mode: `GET https://api.github.com/repos/ai-side-quests/rewound/releases/latest`.
+- Follow redirects (repo/org may be renamed); persist the final URL.
+- If newer: toast + Settings banner → download the installer asset → run it (upgrades in place). Never auto-install silently.
+- Releases are built by GitHub Actions (§13), so the updater only ever downloads from Releases.
+
+## 4. Data model
+
+One profile per PC (multi-profile support is not needed, but don't hard-code anything that prevents it).
+
+SQLite `rewound.db` in the data folder:
+
+- `device(id, udid, name, linked_at, retired_at)` — a profile can have several phones over time.
+- `track(id, key, title, artist, album, album_artist, genre, duration_ms, date_added, date_purchased, phone_pid, itunes_pid, first_seen)`
+  - `date_added` / `date_purchased`: take the **earliest** known value across phone (`item.date_added`, `item_store.date_purchased`) and iTunes (`DateAdded`, purchase date). Phone and iTunes copies of the same purchase can have different dates (NOTES §5).
+  - `key` = normalized `artist|title|album` (lowercase, accents stripped, `feat.` removed, punctuation collapsed). Prefer exact IDs when available (see NOTES §3 on `item_state.persistent_id`).
+- `snapshot(id, taken_at, source, device_id, kind, note)` — `source` ∈ phone / itunes / both / import; `kind` ∈ auto / manual / start_of_year / year_end / migration.
+- `observation(snapshot_id, track_id, phone_plays, phone_skips, itunes_plays, last_played, rating)`
+- `reset_event(id, device_id, detected_at, snapshot_id, reason)`
+- `playlist_state(id, name, side, taken_at, track_keys_json)` — the last-synced membership for 3-way merge (§9).
+- `exclusion(kind, value)` — kind ∈ playlist / artist / track.
+- `setting(key, value)`
+
+Keep raw phone DB pulls for the last 10 snapshots (`pulls/`), for diagnostics.
+
+## 5. Snapshots
+
+A snapshot records, for every music track, the phone count and/or the iTunes count at that moment.
+
+- **Phone:** pull `/iTunes_Control/iTunes/MediaLibrary.sqlitedb` **plus `-wal` and `-shm`** via AFC, open a scratch copy, read. (NOTES §3.)
+- **iTunes:** read via COM (`LibraryPlaylist.Tracks`), or the shared XML if COM is unavailable.
+- **Modes (Settings → Snapshots):** Manual / Automatic / Both.
+  - Automatic = tray app polls the usbmux device list every ~30 s; when the linked phone appears (USB or Wi-Fi), take at most one snapshot per day.
+  - Manual = "Take snapshot now" button.
+- **Reminders (toasts):** first week of January → "Take your start-of-year snapshot" (auto-taken if tray mode and phone seen); a user-chosen month (default December) → "Your year is ready to rewind".
+- **Wi-Fi:** test whether pymobiledevice3 sees the phone over Wi-Fi when iTunes Wi-Fi sync is on. Support it if it works; don't block on it.
+
+## 6. Counting plays (the core — get this right)
+
+### Per-observation value
+For each track at each snapshot: `count = max(phone_plays, itunes_plays)` (whichever exists). **Never add them**: after a sync iTunes already includes the phone's plays. Trade-off accepted: phone plays not yet synced while PC plays also exist may be counted one sync late.
+
+### Plays between two snapshots
+Walk the observations in time order. For each consecutive pair:
+- `delta = new - old` if `new >= old`.
+- `delta = new` if `new < old` (**reset** — the counter restarted; everything after the reset is new plays).
+- Track missing in the new snapshot → contributes 0 (deleted/removed), not negative.
+- Track new since the old snapshot → `delta = new` only if `date_added` is after the old snapshot; otherwise treat its first observation as a baseline (it existed but wasn't tracked yet).
+
+### Whole-device resets
+If ≥ 60% of tracks with plays drop at once, or the phone's UDID / library ID changes, record a `reset_event`, show a notice ("Looks like this phone was restored or replaced — your history is safe"), and continue with per-track reset logic. A new phone is linked via "Link a new phone" and keeps the profile's history.
+
+### Periods
+- **Year:** from the snapshot nearest Jan 1 (±45 days) to the chosen end snapshot (default: latest). If no snapshot exists near the start, use **first-year mode** (below).
+- **First-year mode** (no start-of-year snapshot, e.g. the owner's first year, 2026):
+  - Songs **added or purchased during the year**: every play happened this year, so the count is an **exact** yearly count. Show these in a "This year for sure" section and use them for the headline top songs/artists whenever they fill the list.
+  - Older songs: counts are all-time. Show them in an "All-time favorites (still playing)" section, filtered to `last_played` in the year, clearly labelled.
+  - Minutes listened: report the exact part (new songs) and the all-time part separately; never present the sum as "minutes this year".
+- **Monthly / weekly:** allocate each delta to the interval between its two snapshots; if an interval spans several months, split it proportionally by days. Label monthly data "estimated" when snapshot gaps exceed ~10 days.
+- **All-time:** everything Rewound has observed.
+
+### Exclusions
+Settings → Exclusions: exclude playlists (all tracks in them), artists, or individual tracks from all stats and share files. Seasonal toggle example: "Exclude my Christmas playlist".
+
+## 7. The Wrapped ("Rewind")
+
+Generated on demand with a **"Rewind my year"** button: period = start-of-year snapshot → now (or any chosen snapshot). Can be regenerated; a "Finalize year" action marks the version used for next year's comparisons.
+
+Sections (each a full-screen "story" page in the app, also exportable):
+1. **Minutes listened** (+ hours, + % vs last year).
+2. **Top songs** (10 shown, 50 stored) with ▲/▼/NEW vs last year.
+3. **Top artists** (10), **top albums** (10), **top genres** (5).
+4. **Your year by month** — top song and artist per month, minutes per month chart; **song of the summer**; **busiest week**; seasonal breakdown.
+5. **New discoveries** — artists with no plays before this year.
+6. **Comeback** — artist/song with big plays this year after near-zero last year (needs ≥ 2 years of data; hide otherwise).
+7. **Most skipped** (phone `skip_count_user` deltas).
+8. **Best new additions** — songs added this year, by plays (exact counts; see first-year mode).
+9. **Most obsessed** — plays per day since the song was added/purchased (`plays / days owned`, minimum 14 days owned and 10 plays). Evens out new songs against old ones; e.g. 140 plays in 5½ months beats 140 plays over ten years. Show top 10 with "x plays a day/week".
+10. **Discovery timeline** — when each artist first entered the library (earliest `date_added`/`date_purchased` of any of their tracks): artists discovered this year by month, "the month you found <artist>", biggest adding/buying month, and how many new artists/songs per month. Works from day one; doesn't need snapshots.
+11. **All-time** view across every year recorded, including a full discovery timeline across years.
+
+Data quality notes (genre missing, estimated months) appear as small footnotes, never as errors.
+
+### Share images
+SkiaSharp-rendered PNGs, story size 1080×1920 plus a square 1080×1080 variant: summary card, top songs, top artists, top genres, by-month. "Save all" exports to a folder; "Copy" puts one on the clipboard.
+
+### Rewound playlists (pushed to iTunes → synced to the phone)
+Turn Wrapped results into real playlists the user can play on their phone.
+
+- Created in iTunes via COM inside a **"Rewound" playlist folder** (`CreateFolder`, then create playlists in it; verify the folder API on a real iTunes install and fall back to a `Rewound · ` name prefix if moving into folders isn't supported).
+- Names like `Rewound · 2026 Top 50`. One set per year; once a year is **finalized**, its playlists are frozen. The current year's playlists refresh after each snapshot or on demand.
+- Playlists (each can be toggled in Settings):
+  - **Top 50 of the year**, in rank order.
+  - **Most Obsessed**: the top 25 by plays per day owned.
+  - **Comebacks**: songs and artists with a big jump this year after near-zero last year (needs 2+ years of data).
+  - **New Discoveries**: the most-played songs by artists first added this year.
+  - **Year by Month**: each month's #1 song, in month order.
+  - **Forgotten Favorites**: high all-time plays but not played in the last 6 months. Always available, no snapshots needed.
+  - **Most Skipped**: off by default (it's a "maybe delete these" list).
+- Only songs that exist as **local files in iTunes** can be added. Skip cloud-only or missing tracks and list them in the result, the same as §9 blockers.
+- **Rewound owns these playlists.** Track them by iTunes persistent ID. Update them in place (clear and re-add in order). Never touch any other playlist. Exclude them from playlist merge (§9) and from play-count stats, so they don't skew "playlist" exclusions.
+- If the user renames or deletes one, respect that: stop managing it rather than recreating it, with a "Recreate" button in Settings.
+- With **Entire music library** sync (the owner's setting), new playlists reach the phone automatically on the next sync. After creating them, show "Sync your phone in iTunes to get these."
+- The iTunes COM API **can't create smart playlists**, because there's no way to set smart rules. So Rewound playlists are regular playlists that Rewound keeps current. Optionally, the app's help page can suggest smart-playlist recipes the user builds by hand (e.g. Heavy Rotation: Plays > 20 and Last Played in 30 days).
+
+## 8. Comparing with friends (up to 10 people)
+
+### Share file
+"Export share file" → `Name 2027.rewound` (JSON, schema-versioned): name, year, totals, top 50 songs/artists/albums, top genres, monthly minutes, app version. **Highlights only — no library, no file paths, no device IDs.** Respects exclusions.
+
+### Spotify friends
+- **Data download import (accurate):** accept the zip or folder from Spotify's *Download your data*.
+  - Account data: `StreamingHistory_music_*.json` → `{endTime, artistName, trackName, msPlayed}`.
+  - Extended history: `Streaming_History_Audio_*.json` → `{ts, master_metadata_track_name, master_metadata_album_artist_name, master_metadata_album_album_name, ms_played, skipped}`.
+  - Count a play when `ms_played >= 30000`. Filter to the chosen year. If a Wrapped JSON (top genres etc.) is present, use its genres.
+  - Convert to the same share-file shape and treat like any other participant.
+- **Screenshot import (fallback):** read Wrapped slide screenshots with Windows' built-in OCR (`Windows.Media.Ocr`) to extract top 5 songs/artists and minutes. Mark as "approximate". Lower priority — build last.
+
+### Comparison views
+- **One-on-one card:** taste match %, shared artists, who listened more, each person's #1.
+- **Group (2–10 people):** leaderboard (minutes, songs, artists), **group anthem** (artist/song appearing for the most people), **best match pair** + match grid, **most unique**, **everyone's #1** on one card, **shared favorites** (artists in ≥ half the group).
+- Taste match = cosine similarity of artist play-share vectors (weight 0.7) + song vectors (0.3), shown as %.
+- All views export as share images.
+
+## 9. Playlist sync (iTunes ⇄ iPhone) — no more "(from iPhone)" copies
+
+Goal: the user never has to delete or rename playlists by hand.
+
+- **Match playlists by name.** Skip system/smart/special lists: Genius, Purchased, Voice Memos, folders, anything with `distinguished_kind != 0`, `is_hidden`, `smart_is_folder`, or smart criteria (iTunes: `IITPlaylist.Smart`/kind; phone: `container.smart_criteria`).
+- **Three-way merge** using `playlist_state` (membership at the last sync):
+  - Added on phone since last sync → add in iTunes.
+  - Removed on phone and unchanged in iTunes → remove in iTunes.
+  - Added in iTunes → keep (goes to phone on next iTunes sync).
+  - **Conflicts: adds win** (added on one side, removed on the other → keep).
+  - New playlist on phone → create in iTunes (`CreatePlaylist` + `CastTo(..., "IITUserPlaylist")` + `AddTrack`).
+  - Update in place; preserve iTunes order and append new tracks at the end.
+- **Preview first:** show a diff per playlist with Apply / Cancel. Setting: "Apply automatically" for later.
+- **Blockers shown before applying:** tracks that are cloud-only in iTunes ("Download these in iTunes first" with a button that selects them), tracks on the phone that aren't in iTunes at all, and store-unavailable items (NOTES §5).
+- **Play counts:** while connected, raise iTunes `PlayedCount` to the phone's value when lower (never lower it), and set `PlayedDate`/`Rating` if newer/empty. Skip and report tracks iTunes refuses (`ITUNES_E_OBJECTLOCKED`, see NOTES §4).
+- **iTunes → phone:** still done by iTunes' own Sync. After applying, tell the user "Now press Sync in iTunes". Optionally investigate triggering it via COM (`IITIPodSource.UpdateIPod`) — only if it proves reliable for iPhones.
+- After a successful round, store new `playlist_state` for both sides.
+- **First run on a messy library** (like the owner's): a one-time "Fix my playlists" flow that does what we did by hand — compare, merge, and remove duplicate "(from iPhone)" lists the prototype created.
+
+## 10. Library health
+
+Scan (on demand, and summarized after each sync):
+- **Dead tracks:** iTunes entries whose file is missing ("!") → offer to locate in the music folder (Settings → Music folder) or remove the entry (library only, never files; preview first).
+- **Cloud-only purchases:** not downloaded → list + "download in iTunes" instructions.
+- **Store-unavailable:** phone/iTunes items that can't play ("not available in your country or region") → list with "search the store / report a problem" links.
+- **Corrupted MP3s:** junk bytes between the ID3v2 tag and the first real audio frame (players read the junk as a bogus frame and refuse). Detect: after the ID3 tag, the first frame header isn't followed by a consistent run of frames, or the first consistent run starts later. Fix: copy to `.bak`, rewrite with the junk removed, keep tags + artwork, **no re-encode**, overwrite in place so iTunes keeps the entry's play count and playlists. (Prototype fix: ffmpeg `-c copy -id3v2_version 3 -write_xing 1`; implement the equivalent in C#.)
+- **Missing genre / artist** — list, since they degrade stats.
+
+## 11. Settings
+
+- Profile name; linked phone(s) + "Link a new phone".
+- Data folder (move existing data when changed).
+- Music folder (for health tools).
+- Snapshots: Manual / Automatic / Both; start-of-year and Wrapped reminder months.
+- Run in tray at startup (HKCU Run).
+- Count source: Phone + iTunes (max) [default] / Phone only / iTunes only.
+- Playlist sync: preview / apply automatically; included playlists.
+- Exclusions.
+- Updates: check now, auto-check on/off.
+- Export all data (zip of the data folder) / Import data (for moving PCs).
+- Demo mode (synthetic data; never mixes with real data).
+- Diagnostics: "Create diagnostic file" (see §12).
+
+## 12. Robustness
+
+- **iOS schema drift:** resolve tables/columns by introspection (`PRAGMA table_info`), with known alternatives (e.g. `container_item` vs `container_items`). If required fields are missing, show a friendly message and create a **diagnostic zip**: table/column names + row counts, `media_type` distribution, app log, versions. **No track names or personal data** in the diagnostic.
+- **Migration from the prototype:** import `Documents\MyWrapped\snapshots\*.json` (C# snapshot format, see `reference/mywrapped-csharp/Models.cs`), `Documents\MyWrapped\phone\pulls\*` (raw phone DBs), and `reports\*.json`. The owner's first real baseline snapshot (12/2026) must survive.
+- **Never write to the phone.** AFC read only.
+- **iTunes writes:** only `PlayedCount`, `PlayedDate`, `Rating`, and playlist membership/creation. Every write path has a preview.
+- Logs in `data\logs\`, rotated.
+
+## 13. Repo, build, release
+
+- `Rewound.slnx`; projects under `src/`: `Rewound.Device` (iPhone reader), `Rewound.Core` (store, snapshots,
+  counting, Wrapped data), `Rewound.Cli` (command line), `Rewound.App` (WPF app); tests under `tests/` (xUnit).
+  Plus `installer/rewound.iss`, `.github/workflows/release.yml`, `README.md`, `LICENSE` (MIT), `SPEC.md`, `NOTES.md`.
+- **GitHub Actions** on tag `v*`: `windows-latest` → `dotnet test` → `dotnet publish` (self-contained, win-x64) → Inno Setup (`iscc`) → attach `Rewound-Setup-x.y.z.exe` to the Release.
+- `.gitignore` must exclude build output, any data folders, `*.sqlitedb`, `*.rewound`, Spotify exports, `pulls/`.
+- **Commit identity:** set locally for this repo (`git config user.name/user.email`, not global), using the owner's GitHub noreply address.
+
+## 14. Testing
+
+- Unit tests with synthetic data: port the generators in `reference/test-data/` (fake phone DB incl. WAL; fake iTunes XML) to C# test fixtures. Extend them to cover: `container_item` **and** `container_items`, hidden/folder/system containers, `media_type` mixes (only 8 = songs), negative 64-bit PIDs, resets, new phones, tracks added mid-period, exclusions.
+- Counting engine: table-driven tests for every rule in §6.
+- Spotify importers: fixtures for both JSON formats.
+- iTunes COM layer behind an interface with a fake for tests; a manual checklist for the real thing (dry-run first).
+- Manual end-to-end checklist on a real PC with a real phone before every release.
+
+## 15. Milestones
+
+Build and ship in this order; each milestone should be usable on its own.
+
+1. **Core engine + CLI:** phone pull (C# reader proven on a real phone, 12/2026), iTunes read, SQLite store, snapshots, counting rules, migration from the prototype, Wrapped data as JSON. Tests.
+2. **App shell:** WPF + WebView2 window, first-run wizard (iTunes checks), Settings, manual snapshots, the Wrapped story pages.
+3. **Tray mode:** auto snapshots on connect, reminders, start-with-Windows.
+4. **Playlist sync + play-count push + library health + Rewound playlists** (all with previews).
+5. **Share images, share files, comparison (2–10), Spotify data import.**
+6. **Installer, GitHub Actions release, updater.**
+7. **Nice-to-haves:** Wi-Fi snapshots, screenshot OCR import, demo mode polish, all-time view.
+
+## 16. Out of scope
+
+- Apple Music app for Windows libraries (encrypted database; see NOTES §1). Require iTunes.
+- Writing to the iPhone directly.
+- Any server, account system, or cloud upload.
+- macOS.

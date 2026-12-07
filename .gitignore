@@ -1,0 +1,35 @@
+# .NET build output
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+publish/
+installer/Output/
+
+# Personal data: never commit (SPEC §13)
+data/
+pulls/
+*.sqlitedb
+*.sqlitedb-wal
+*.sqlitedb-shm
+*.db
+*.rewound
+StreamingHistory*.json
+Streaming_History*.json
+my_spotify_data*/
+*.zip
+logs/
+
+# Local leftovers from the prototype (a copy lives in reference/)
+MyWrapped/
+START HERE.md
+CLAUDE.local.md
+.venv/
+__pycache__/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

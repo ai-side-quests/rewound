@@ -1,0 +1,137 @@
+# NOTES — what we learned building the prototype (Dec 4–5, 2026)
+
+Read this before implementing. Each item cost real time to discover.
+
+## 1. Apple Music app for Windows is a dead end — require iTunes
+
+- The Microsoft Store **Apple Music** app has **no library XML export**, no scripting/COM, and no import/export.
+- Its library (`Music\Apple Music\Apple Music Library.musiclibrary\Library.musicdb`) is an `hfma` file:
+  zlib-compressed and AES-encrypted with a static key. Open-source parsers (amlx, AppMusicLibParser)
+  deliberately do not ship the key "for legal reasons". **We decided not to pursue it.** Don't add it. (`reference/mywrapped-csharp/Program.cs` still calls the removed `MusicDbReader`, so the reference C# won't compile as-is; it's there to read, not to build.)
+- Installing **Apple Music, Apple Devices or Apple TV** (Store apps) **cripples iTunes**: iTunes then shows only
+  podcasts and audiobooks. iTunes works normally again once those apps are uninstalled.
+- When the owner switched back, iTunes reopened its **old pre-Apple-Music library**: playlists and play counts were
+  stale, and songs added later were missing. The phone had the current state. That's why "phone → iTunes"
+  recovery exists.
+- Media files stayed in the `iTunes\iTunes Media` folder. The `Apple Music` folder only held artwork.
+  Music folders are often on another drive, so never assume `C:\Users\…\Music`.
+
+## 2. Syncing facts (no subscription)
+
+- **Sync Library / iCloud Music Library requires Apple Music or iTunes Match.** Neither user has one, so
+  playlists do **not** sync through the cloud.
+- **Cable/Wi-Fi sync is one-way for music and playlists: PC → phone.** Playlists made on the phone get wiped
+  at the next sync. This was the original pain point.
+- Phone play counts **are** copied back into iTunes during a sync.
+- **The owner's sync setting is "Entire music library"** (with videos and voice memos), **not** "Selected playlists". Selected playlists would only sync songs that are in a playlist and would remove the rest from the phone. With Entire library, iTunes manages the phone's playlists, and you can't delete them in iTunes' device view. To clean up a stray playlist, delete it on the phone, then sync.
+- **"Transfer Purchases"** only copies iTunes Store purchases, nothing else.
+- **"Erase and Sync"** appears when the phone was last synced with a different library. Safe only once iTunes
+  holds everything the phone has.
+- Apple Music **Replay** needs a subscription; it isn't an option for these users.
+
+## 3. Reading the iPhone's music database
+
+- Path (AFC, read-only): `/iTunes_Control/iTunes/MediaLibrary.sqlitedb`. **Also pull `-wal` and `-shm`**;
+  recent changes live in the WAL. Open a scratch copy (SQLite needs to write the `-shm`).
+- Pulled with `python -m pymobiledevice3 afc pull <remote> <local>` (CLI used for version stability).
+  Worked over USB on a recent iPhone. File was ~12 MB for ~1,000 items.
+- **Real schema from a real phone (iOS, Dec 2026)**. Only the relevant columns are shown:
+  - `item`: `item_pid, media_type, item_artist_pid, album_pid, album_artist_pid, genre_id, base_location_id, in_my_library, is_compilation, date_added, date_downloaded, …`
+  - `item_extra`: `item_pid, title, total_time_ms, year, location, file_size, media_kind, date_modified, …`
+  - `item_stats`: `item_pid, user_rating, play_count_user, play_count_recent, has_been_played, date_played, date_skipped, date_accessed, skip_count_user, skip_count_recent, liked_state, …`
+  - `item_artist(item_artist_pid, item_artist, …)`, `album(album_pid, album, album_artist_pid, …)`,
+    `album_artist(album_artist_pid, album_artist, …)`, `genre(genre_id, genre, …)`
+  - `item_state`: includes **`persistent_id`**, `cloud_id`, `purchased_adam_id`, `is_placeholder`, `title`, `location`, …
+    **Investigate:** `persistent_id` may equal the iTunes Persistent ID for synced tracks. That would allow exact matching instead of title/artist.
+  - `item_store`: `store_item_id, date_purchased, cloud_status, …`
+    **`item.date_added` and `item_store.date_purchased`** feed first-year mode, "most obsessed" and the discovery timeline (SPEC §6–7). Example: a song purchased in June 2026 has only 2026 plays, so its whole count is exact for that year.
+  - `container`: `container_pid, distinguished_kind, name, parent_pid, is_hidden, smart_is_folder, smart_criteria, date_created, date_modified, …`
+  - **`container_item`** (singular!): `container_item_pid, container_pid, item_pid, position, …`
+    The prototype first assumed `container_items` (from older iOS), found no playlists, and had to be fixed.
+    Support both names.
+- `media_type` counts on a real phone: `{8: ~1,000, 4: 2, 1032: 1, 65536: 7}`. **8 = songs**; filter to 8 when present.
+- PIDs are signed 64-bit; mask with `& 0xFFFFFFFFFFFFFFFF` before hex-formatting.
+- Dates are seconds since **2001-01-01 UTC** (Apple epoch). Values above 1.2e9 are probably Unix seconds; handle both.
+- System containers have `distinguished_kind != 0`. Also skip `is_hidden = 1` and `smart_is_folder = 1`.
+- Matching phone → iTunes by normalized `(title, artist)` + closest duration matched all but one of ~500 played songs.
+  Some titles carry junk like `" - <Artist> - <Song>.MP3"` with an empty artist. Normalization must cope.
+
+## 4. iTunes COM gotchas
+
+- Use `win32com.client.gencache.EnsureDispatch("iTunes.Application")`. To add tracks to a playlist:
+  `CastTo(app.CreatePlaylist(name), "IITUserPlaylist").AddTrack(track)`.
+- `IITTrack.PlayedCount`, `PlayedDate` and `Rating` are writable.
+- **`ITUNES_E_OBJECTLOCKED` (0xA0040203, -1610350077) "The track is not modifiable"**: raised for **dozens of tracks**
+  that were **cloud-only purchases** (in the library but not downloaded). They fail `CastTo(…, "IITFileOrCDTrack")`.
+  After they were downloaded in iTunes, the same writes succeeded. **Detect these up front** and tell the user to
+  download first. Never crash on the first one; the prototype originally did.
+- A connected/syncing phone can also lock the library. The play-count push works fine with the phone unplugged,
+  because it uses the last pull.
+- Writing play counts is idempotent if you only ever raise them, so re-running is safe.
+- The prototype created **"(from iPhone)"** copies whenever a playlist name existed, and re-runs multiplied them.
+  They had to be deleted and renamed by hand several times. **This is what §9 of the spec must eliminate.**
+- iTunes `Duration` is seconds (float); phone `total_time_ms` is ms.
+
+## 5. Problem tracks seen in a real library
+
+- **Store-unavailable item:** a song showed on the phone, but playing it said
+  "This item is currently not available in your country or region". It was a delisted store item with no local
+  file, so nothing could be copied. It was re-bought, and its plays were then pushed onto the new copy. Health scan
+  should flag these: on the phone, look for no `location` / placeholder state; in iTunes, the track was simply absent.
+- **Corrupted MP3:** the ID3v2.3 tag ended at byte 64086, then **28,705 bytes
+  of junk** (starting `FF F3…`, which parses as a bogus MPEG-2 16 kHz mono frame) came before the real
+  MPEG-1 Layer III 192 kbps stream. The iPhone said "may be corrupted or damaged". Fixed by remuxing with no
+  re-encode (`ffmpeg -c copy -map_metadata 0 -id3v2_version 3 -write_xing 1`) and overwriting the file in place
+  so the iTunes entry kept its play count and playlists. The file came from an old download store (it had a vendor `PRIV` frame).
+- **Permanent "waiting to sync" circles:** a group of songs (ones bought on the phone)
+  kept a dotted "waiting to sync" circle in iTunes' device view after several syncs, even
+  after authorizing the PC. They play fine on both sides. The phone holds its own store download and iTunes
+  downloaded a separate copy later, so iTunes doesn't treat them as the same item. This is cosmetic, so leave it.
+  Rewound should match these by metadata, not IDs, and should **not** report them as problems.
+- Some old files have garbage metadata (titles ending in `.MP3`, artist `www.youtube.com`). Report them, don't "fix" them automatically.
+
+## 6. Windows environment surprises
+
+- The dev PC had **multiple Python installs**. `py` switched between them, so `pywin32`/`pymobiledevice3` went
+  "missing" between runs. Bundling with PyInstaller removes this whole class of problem for users.
+- PowerShell 5.1 is the default shell. Paths have spaces, and Documents may be on another drive.
+- iTunes "Share iTunes Library XML with other applications" (Edit > Preferences > Advanced) produces
+  `iTunes Library.xml`. That's a useful fallback when COM isn't available.
+
+## 7. Prototype behaviour to keep
+
+- **Year logic** (`reference/mywrapped-csharp/ReportBuilder.cs`): baseline = snapshot nearest Jan 1 (±45 days);
+  "lifetime" mode when none exists, with "On Rotation" (last played this year) and "Best New Additions" (added this year).
+- Snapshot pruning: keep the first and last snapshot of each month older than 45 days. In SQLite this matters less;
+  keep everything unless size becomes an issue.
+- Report styling (`HtmlReport.cs`): dark theme, gradient hero, ranked lists with bars and ▲/▼/NEW badges.
+  The owner liked it. Use it as the starting point for the story pages.
+- Sanity-check numbers from the owner's real library are in `CLAUDE.local.md` (untracked).
+
+## 8. Spotify data download
+
+- Spotify's *Download your data* returns JSON. Account data includes streaming history (artist, track, `msPlayed`)
+  and Wrapped data (top genres, number of genres, minutes on top day, top-percentage stats).
+  Extended streaming history has per-play timestamps and `skipped`.
+- Count a play at ≥ 30 s (common convention). Field names differ between the two formats; see SPEC §8.
+
+## 9. Reading the iPhone from C# (12/2026)
+
+The project switched from Python to C#. `pymobiledevice3` (GPL-3.0) was replaced by our own small read-only
+client in `src/Rewound.Device`, and it worked against a real iPhone (iOS 27) on the first run:
+~13 MB database + ~3 MB `-wal` + `-shm` copied in 0.5 s, integrity check OK, song count and top play counts
+matching the prototype's numbers.
+
+- **usbmux:** Apple Mobile Device Service listens on `127.0.0.1:27015`. Messages are a 16-byte little-endian
+  header (length, version 1, type 8 = plist, tag) + an XML plist. `ListDevices`, `ReadPairRecord`, `Connect`
+  (the port number goes in network byte order).
+- **Pair records:** use `ReadPairRecord` over usbmux rather than reading `C:\ProgramData\Apple\Lockdown\*.plist`
+  directly. The UDID usbmux reports (`0000XXXX-XXXXXXXXXXXXXXXX`, with a dash) works as the record ID.
+- **lockdown (port 62078):** 4-byte big-endian length + XML plist. `QueryType` → `StartSession` (HostID,
+  SystemBUID from the pair record) → TLS with the pair record's host certificate as the client certificate.
+  On Windows the PEM key is re-imported through PKCS#12, because SChannel can't use ephemeral keys. Then `GetValue`
+  (`DeviceName`, `ProductVersion`) and `StartService com.apple.afc`.
+- **AFC:** 40-byte header (`CFA6LPAA`, lengths, packet number, operation), little-endian. Rewound only uses
+  get-file-info, open with mode 1 (read-only), read, and close. Error 8 = file not found (normal for a missing `-wal`).
+- The phone must be plugged in and unlocked at least once after boot; if it isn't trusted, `StartSession` returns `InvalidHostID`.
+- Rewound never pairs; it relies on the trust iTunes already set up.
