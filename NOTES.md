@@ -42,7 +42,10 @@ Read this before implementing. Each item cost real time to discover.
   - `item_artist(item_artist_pid, item_artist, …)`, `album(album_pid, album, album_artist_pid, …)`,
     `album_artist(album_artist_pid, album_artist, …)`, `genre(genre_id, genre, …)`
   - `item_state`: includes **`persistent_id`**, `cloud_id`, `purchased_adam_id`, `is_placeholder`, `title`, `location`, …
-    **Investigate:** `persistent_id` may equal the iTunes Persistent ID for synced tracks. That would allow exact matching instead of title/artist.
+    `item_state.persistent_id` turned out to equal the phone's own `item_pid`, **not** the iTunes ID.
+  - **Exact iTunes match (verified 12/2026): `item_store.sync_id` = the iTunes Persistent ID** (format both as 16 hex
+    digits). It matched every song on a real phone. Match on it first; fall back to normalized title/artist + duration
+    only when it's 0 or not found (e.g. songs bought on the phone that iTunes hasn't linked yet, see §5).
   - `item_store`: `store_item_id, date_purchased, cloud_status, …`
     **`item.date_added` and `item_store.date_purchased`** feed first-year mode, "most obsessed" and the discovery timeline (SPEC §6–7). Example: a song purchased in June 2026 has only 2026 plays, so its whole count is exact for that year.
   - `container`: `container_pid, distinguished_kind, name, parent_pid, is_hidden, smart_is_folder, smart_criteria, date_created, date_modified, …`
@@ -71,6 +74,23 @@ Read this before implementing. Each item cost real time to discover.
 - The prototype created **"(from iPhone)"** copies whenever a playlist name existed, and re-runs multiplied them.
   They had to be deleted and renamed by hand several times. **This is what §9 of the spec must eliminate.**
 - iTunes `Duration` is seconds (float); phone `total_time_ms` is ms.
+- **The Microsoft Store build of iTunes** registers `iTunes.Application` as packaged COM. On 12/06/2026, with iTunes
+  open and the phone connected, every client (Rewound and plain PowerShell) waited ~36 s and then got
+  `CO_E_SERVER_EXEC_FAILURE` (0x80080005); neither process was elevated. The cause: iTunes can take **~4 minutes**
+  to finish starting, and COM fails until it has; afterwards it connected instantly. In auto mode Rewound falls back
+  to the shared XML with a warning. Plan for COM to be unavailable sometimes, and never let it block a snapshot.
+- The built-in **Music** playlist (SpecialKind 6) still contains **music videos and voice memos**, so filter every
+  track. Blank text properties and unset dates come back as null, not empty values.
+
+## 4a. Snapshots that read only one source
+
+- An iTunes-only snapshot can't see phone plays that haven't synced yet. When the phone is read later, those plays
+  are real even though their last-played date is before the iTunes-only snapshot. So the "copied plays" check
+  (count went up, but last played before the gap began) measures the gap from when the source whose count rose
+  last saw the song (or last read at all, for a song new to that source), not from the previous snapshot.
+  Getting this wrong discarded 21 songs' real plays after one iTunes-only snapshot.
+- Likewise, "added since the previous snapshot" for a new song uses the last snapshot that read every source the
+  song is in now.
 
 ## 5. Problem tracks seen in a real library
 

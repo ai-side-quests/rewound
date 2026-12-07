@@ -2,11 +2,15 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Rewound.Device\Rewound.Device.csproj" />
+    <ProjectReference Include="..\Rewound.Core\Rewound.Core.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>rewound</AssemblyName>
+    <RootNamespace>Rewound.Cli</RootNamespace>
+    <Version>0.1.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

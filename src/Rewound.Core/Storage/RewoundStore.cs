@@ -1,0 +1,321 @@
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Rewound.Core.Text;
+
+namespace Rewound.Core.Storage;
+
+/// <summary>
+/// The profile's SQLite database, <c>rewound.db</c> in the data folder (SPEC §4). One connection, used from one thread.
+/// </summary>
+public sealed class RewoundStore : IDisposable
+{
+    public const string FileName = "rewound.db";
+    const int SchemaVersion = 1;
+
+    readonly SqliteConnection _conn;
+    SqliteTransaction? _tx;
+
+    public string DataFolder { get; }
+    public string DatabasePath => Path.Combine(DataFolder, FileName);
+
+    RewoundStore(string dataFolder, SqliteConnection conn)
+    {
+        DataFolder = dataFolder;
+        _conn = conn;
+    }
+
+    public static RewoundStore Open(string dataFolder)
+    {
+        Directory.CreateDirectory(dataFolder);
+        var path = Path.Combine(dataFolder, FileName);
+        var conn = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            ForeignKeys = true,
+            Pooling = false,
+        }.ToString());
+        conn.Open();
+        var store = new RewoundStore(Path.GetFullPath(dataFolder), conn);
+        store.Exec("PRAGMA journal_mode = WAL");
+        store.Migrate();
+        return store;
+    }
+
+    void Migrate()
+    {
+        long version = Scalar<long>("PRAGMA user_version");
+        if (version > SchemaVersion)
+            throw new InvalidOperationException("This data folder was made by a newer version of Rewound. Update Rewound first.");
+        if (version == SchemaVersion) return;
+
+        using var tx = _conn.BeginTransaction();
+        _tx = tx;
+        Exec("""
+            CREATE TABLE device(
+                id INTEGER PRIMARY KEY, udid TEXT UNIQUE, name TEXT NOT NULL, linked_at TEXT NOT NULL, retired_at TEXT);
+            CREATE TABLE track(
+                id INTEGER PRIMARY KEY, key TEXT NOT NULL, title TEXT NOT NULL, artist TEXT NOT NULL, album TEXT NOT NULL,
+                album_artist TEXT NOT NULL, genre TEXT NOT NULL, duration_ms INTEGER NOT NULL,
+                date_added TEXT, date_purchased TEXT, phone_pid TEXT, itunes_pid TEXT, first_seen TEXT NOT NULL);
+            CREATE INDEX track_key ON track(key);
+            CREATE INDEX track_phone_pid ON track(phone_pid);
+            CREATE INDEX track_itunes_pid ON track(itunes_pid);
+            CREATE TABLE snapshot(
+                id INTEGER PRIMARY KEY, taken_at TEXT NOT NULL,
+                source TEXT NOT NULL CHECK (source IN ('phone','itunes','both','import')),
+                device_id INTEGER REFERENCES device(id),
+                kind TEXT NOT NULL CHECK (kind IN ('auto','manual','start_of_year','year_end','migration')),
+                note TEXT);
+            CREATE INDEX snapshot_taken_at ON snapshot(taken_at);
+            CREATE TABLE observation(
+                snapshot_id INTEGER NOT NULL REFERENCES snapshot(id) ON DELETE CASCADE,
+                track_id INTEGER NOT NULL REFERENCES track(id),
+                phone_plays INTEGER, phone_skips INTEGER, itunes_plays INTEGER, last_played TEXT, rating INTEGER,
+                PRIMARY KEY (snapshot_id, track_id)) WITHOUT ROWID;
+            CREATE INDEX observation_track ON observation(track_id);
+            CREATE TABLE reset_event(
+                id INTEGER PRIMARY KEY, device_id INTEGER REFERENCES device(id), detected_at TEXT NOT NULL,
+                snapshot_id INTEGER REFERENCES snapshot(id) ON DELETE CASCADE, reason TEXT NOT NULL);
+            CREATE TABLE playlist_state(
+                id INTEGER PRIMARY KEY, name TEXT NOT NULL, side TEXT NOT NULL, taken_at TEXT NOT NULL, track_keys_json TEXT NOT NULL);
+            CREATE TABLE playlist_seen(
+                snapshot_id INTEGER NOT NULL REFERENCES snapshot(id) ON DELETE CASCADE, side TEXT NOT NULL, name TEXT NOT NULL,
+                track_ids_json TEXT NOT NULL, PRIMARY KEY (snapshot_id, side, name));
+            CREATE TABLE exclusion(
+                kind TEXT NOT NULL CHECK (kind IN ('playlist','artist','track')), value TEXT NOT NULL, PRIMARY KEY (kind, value));
+            CREATE TABLE setting(key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE report(
+                year INTEGER NOT NULL, generated_at TEXT NOT NULL, finalized INTEGER NOT NULL DEFAULT 0, json TEXT NOT NULL,
+                PRIMARY KEY (year, generated_at));
+            """);
+        Exec($"PRAGMA user_version = {SchemaVersion}");
+        tx.Commit();
+        _tx = null;
+    }
+
+    // ------------------------------------------------------------------ transactions
+
+    /// <summary>Runs <paramref name="work"/> in one transaction: all of it is saved, or none of it.</summary>
+    public T InTransaction<T>(Func<T> work)
+    {
+        if (_tx != null) return work();
+        using var tx = _conn.BeginTransaction();
+        _tx = tx;
+        try
+        {
+            var result = work();
+            tx.Commit();
+            return result;
+        }
+        finally { _tx = null; }
+    }
+
+    // ------------------------------------------------------------------ settings
+
+    public string? GetSetting(string key) =>
+        Query("SELECT value FROM setting WHERE key = $k", r => r.IsDBNull(0) ? null : r.GetString(0), ("$k", key)).FirstOrDefault();
+
+    public void SetSetting(string key, string? value) =>
+        Exec("INSERT INTO setting(key, value) VALUES ($k, $v) ON CONFLICT(key) DO UPDATE SET value = excluded.value", ("$k", key), ("$v", value));
+
+    // ------------------------------------------------------------------ devices
+
+    public List<DeviceRow> Devices() =>
+        Query("SELECT id, udid, name, linked_at, retired_at FROM device ORDER BY id", ReadDevice);
+
+    public DeviceRow? DeviceByUdid(string udid) =>
+        Query("SELECT id, udid, name, linked_at, retired_at FROM device WHERE udid = $u", ReadDevice, ("$u", udid)).FirstOrDefault();
+
+    public DeviceRow AddDevice(string? udid, string name, DateTimeOffset linkedAt)
+    {
+        Exec("INSERT INTO device(udid, name, linked_at) VALUES ($u, $n, $l)", ("$u", udid), ("$n", name), ("$l", AppleTime.ToDb(linkedAt)));
+        return new DeviceRow(LastId(), udid, name, linkedAt, null);
+    }
+
+    public void UpdateDevice(long id, string? udid, string name) =>
+        Exec("UPDATE device SET udid = $u, name = $n WHERE id = $id", ("$u", udid), ("$n", name), ("$id", id));
+
+    public void RetireDevice(long id, DateTimeOffset at) =>
+        Exec("UPDATE device SET retired_at = $r WHERE id = $id", ("$r", AppleTime.ToDb(at)), ("$id", id));
+
+    static DeviceRow ReadDevice(SqliteDataReader r) => new(
+        r.GetInt64(0), r.IsDBNull(1) ? null : r.GetString(1), r.GetString(2),
+        AppleTime.FromDb(r.GetValue(3))!.Value, AppleTime.FromDb(r.GetValue(4)));
+
+    // ------------------------------------------------------------------ tracks
+
+    public List<TrackRow> Tracks() => Query("""
+        SELECT id, key, title, artist, album, album_artist, genre, duration_ms, date_added, date_purchased, phone_pid, itunes_pid, first_seen
+        FROM track ORDER BY id
+        """, r => new TrackRow
+    {
+        Id = r.GetInt64(0), Key = r.GetString(1), Title = r.GetString(2), Artist = r.GetString(3), Album = r.GetString(4),
+        AlbumArtist = r.GetString(5), Genre = r.GetString(6), DurationMs = r.GetInt64(7),
+        DateAdded = AppleTime.FromDb(r.GetValue(8)), DatePurchased = AppleTime.FromDb(r.GetValue(9)),
+        PhonePid = r.IsDBNull(10) ? null : r.GetString(10), ITunesPid = r.IsDBNull(11) ? null : r.GetString(11),
+        FirstSeen = AppleTime.FromDb(r.GetValue(12))!.Value,
+    });
+
+    public void InsertTrack(TrackRow t)
+    {
+        Exec("""
+            INSERT INTO track(key, title, artist, album, album_artist, genre, duration_ms, date_added, date_purchased, phone_pid, itunes_pid, first_seen)
+            VALUES ($key, $title, $artist, $album, $aa, $genre, $ms, $added, $bought, $ppid, $ipid, $first)
+            """, TrackParams(t));
+        t.Id = LastId();
+    }
+
+    public void UpdateTrack(TrackRow t) => Exec("""
+        UPDATE track SET key = $key, title = $title, artist = $artist, album = $album, album_artist = $aa, genre = $genre,
+            duration_ms = $ms, date_added = $added, date_purchased = $bought, phone_pid = $ppid, itunes_pid = $ipid, first_seen = $first
+        WHERE id = $id
+        """, [.. TrackParams(t), ("$id", t.Id)]);
+
+    static (string, object?)[] TrackParams(TrackRow t) =>
+    [
+        ("$key", t.Key), ("$title", t.Title), ("$artist", t.Artist), ("$album", t.Album), ("$aa", t.AlbumArtist), ("$genre", t.Genre),
+        ("$ms", t.DurationMs), ("$added", AppleTime.ToDb(t.DateAdded)), ("$bought", AppleTime.ToDb(t.DatePurchased)),
+        ("$ppid", t.PhonePid), ("$ipid", t.ITunesPid), ("$first", AppleTime.ToDb(t.FirstSeen)),
+    ];
+
+    // ------------------------------------------------------------------ snapshots
+
+    public List<SnapshotRow> Snapshots() =>
+        Query("SELECT id, taken_at, source, device_id, kind, note FROM snapshot ORDER BY taken_at, id", r => new SnapshotRow(
+            r.GetInt64(0), AppleTime.FromDb(r.GetValue(1))!.Value, r.GetString(2), r.IsDBNull(3) ? null : r.GetInt64(3),
+            r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5)));
+
+    public SnapshotRow InsertSnapshot(DateTimeOffset takenAt, string source, long? deviceId, string kind, string? note)
+    {
+        Exec("INSERT INTO snapshot(taken_at, source, device_id, kind, note) VALUES ($t, $s, $d, $k, $n)",
+            ("$t", AppleTime.ToDb(takenAt)), ("$s", source), ("$d", deviceId), ("$k", kind), ("$n", note));
+        return new SnapshotRow(LastId(), takenAt, source, deviceId, kind, note);
+    }
+
+    public void SetSnapshotKind(long id, string kind) => Exec("UPDATE snapshot SET kind = $k WHERE id = $id", ("$k", kind), ("$id", id));
+
+    public void DeleteSnapshot(long id) => Exec("DELETE FROM snapshot WHERE id = $id", ("$id", id));
+
+    public void InsertObservations(IEnumerable<ObservationRow> rows)
+    {
+        using var cmd = Command("""
+            INSERT INTO observation(snapshot_id, track_id, phone_plays, phone_skips, itunes_plays, last_played, rating)
+            VALUES ($s, $t, $pp, $ps, $ip, $lp, $r)
+            """);
+        var p = new[] { "$s", "$t", "$pp", "$ps", "$ip", "$lp", "$r" }.Select(n => cmd.Parameters.Add(new SqliteParameter(n, null))).ToArray();
+        foreach (var o in rows)
+        {
+            p[0].Value = o.SnapshotId; p[1].Value = o.TrackId;
+            p[2].Value = (object?)o.PhonePlays ?? DBNull.Value; p[3].Value = (object?)o.PhoneSkips ?? DBNull.Value;
+            p[4].Value = (object?)o.ITunesPlays ?? DBNull.Value; p[5].Value = (object?)AppleTime.ToDb(o.LastPlayed) ?? DBNull.Value;
+            p[6].Value = (object?)o.Rating ?? DBNull.Value;
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public List<ObservationRow> Observations(long? snapshotId = null) => Query(
+        "SELECT snapshot_id, track_id, phone_plays, phone_skips, itunes_plays, last_played, rating FROM observation"
+        + (snapshotId is null ? "" : " WHERE snapshot_id = $s"),
+        r => new ObservationRow(r.GetInt64(0), r.GetInt64(1),
+            r.IsDBNull(2) ? null : r.GetInt32(2), r.IsDBNull(3) ? null : r.GetInt32(3), r.IsDBNull(4) ? null : r.GetInt32(4),
+            AppleTime.FromDb(r.GetValue(5)), r.IsDBNull(6) ? null : r.GetInt32(6)),
+        snapshotId is null ? [] : [("$s", snapshotId)]);
+
+    // ------------------------------------------------------------------ resets
+
+    public void InsertResetEvent(long? deviceId, DateTimeOffset at, long? snapshotId, string reason) =>
+        Exec("INSERT INTO reset_event(device_id, detected_at, snapshot_id, reason) VALUES ($d, $a, $s, $r)",
+            ("$d", deviceId), ("$a", AppleTime.ToDb(at)), ("$s", snapshotId), ("$r", reason));
+
+    public List<ResetEventRow> ResetEvents() =>
+        Query("SELECT id, device_id, detected_at, snapshot_id, reason FROM reset_event ORDER BY detected_at", r => new ResetEventRow(
+            r.GetInt64(0), r.IsDBNull(1) ? null : r.GetInt64(1), AppleTime.FromDb(r.GetValue(2))!.Value,
+            r.IsDBNull(3) ? null : r.GetInt64(3), r.GetString(4)));
+
+    // ------------------------------------------------------------------ playlists seen
+
+    public void InsertPlaylistSeen(PlaylistSeenRow row) =>
+        Exec("INSERT OR REPLACE INTO playlist_seen(snapshot_id, side, name, track_ids_json) VALUES ($s, $side, $n, $j)",
+            ("$s", row.SnapshotId), ("$side", row.Side), ("$n", row.Name), ("$j", JsonSerializer.Serialize(row.TrackIds)));
+
+    /// <summary>The most recent membership of each playlist name on each side.</summary>
+    public List<PlaylistSeenRow> LatestPlaylists() => Query("""
+        SELECT p.snapshot_id, p.side, p.name, p.track_ids_json FROM playlist_seen p
+        JOIN snapshot s ON s.id = p.snapshot_id
+        WHERE s.taken_at = (SELECT MAX(s2.taken_at) FROM playlist_seen p2 JOIN snapshot s2 ON s2.id = p2.snapshot_id
+                            WHERE p2.side = p.side AND p2.name = p.name)
+        """, r => new PlaylistSeenRow(r.GetInt64(0), r.GetString(1), r.GetString(2),
+            JsonSerializer.Deserialize<List<long>>(r.GetString(3)) ?? []));
+
+    // ------------------------------------------------------------------ exclusions
+
+    public List<ExclusionRow> Exclusions() =>
+        Query("SELECT kind, value FROM exclusion ORDER BY kind, value", r => new ExclusionRow(r.GetString(0), r.GetString(1)));
+
+    public void AddExclusion(string kind, string value) =>
+        Exec("INSERT OR IGNORE INTO exclusion(kind, value) VALUES ($k, $v)", ("$k", kind), ("$v", value));
+
+    public bool RemoveExclusion(string kind, string value) =>
+        Exec("DELETE FROM exclusion WHERE kind = $k AND value = $v", ("$k", kind), ("$v", value)) > 0;
+
+    // ------------------------------------------------------------------ reports
+
+    public void SaveReport(ReportRow r) =>
+        Exec("INSERT OR REPLACE INTO report(year, generated_at, finalized, json) VALUES ($y, $g, $f, $j)",
+            ("$y", r.Year), ("$g", AppleTime.ToDb(r.GeneratedAt)), ("$f", r.Finalized ? 1 : 0), ("$j", r.Json));
+
+    public ReportRow? FinalizedReport(int year) => Query(
+        "SELECT year, generated_at, finalized, json FROM report WHERE year = $y AND finalized = 1 ORDER BY generated_at DESC LIMIT 1",
+        ReadReport, ("$y", year)).FirstOrDefault();
+
+    public ReportRow? LatestReport(int year) => Query(
+        "SELECT year, generated_at, finalized, json FROM report WHERE year = $y ORDER BY generated_at DESC LIMIT 1",
+        ReadReport, ("$y", year)).FirstOrDefault();
+
+    /// <summary>Marks one saved report as the year's final version (and no other).</summary>
+    public void FinalizeReport(int year, DateTimeOffset generatedAt)
+    {
+        Exec("UPDATE report SET finalized = 0 WHERE year = $y", ("$y", year));
+        Exec("UPDATE report SET finalized = 1 WHERE year = $y AND generated_at = $g", ("$y", year), ("$g", AppleTime.ToDb(generatedAt)));
+    }
+
+    static ReportRow ReadReport(SqliteDataReader r) =>
+        new(r.GetInt32(0), AppleTime.FromDb(r.GetValue(1))!.Value, r.GetInt64(2) != 0, r.GetString(3));
+
+    // ------------------------------------------------------------------ plumbing
+
+    SqliteCommand Command(string sql)
+    {
+        var cmd = _conn.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Transaction = _tx;
+        return cmd;
+    }
+
+    int Exec(string sql, params (string name, object? value)[] args)
+    {
+        using var cmd = Command(sql);
+        foreach (var (n, v) in args) cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
+        return cmd.ExecuteNonQuery();
+    }
+
+    T Scalar<T>(string sql) { using var cmd = Command(sql); return (T)Convert.ChangeType(cmd.ExecuteScalar()!, typeof(T)); }
+
+    long LastId() => Scalar<long>("SELECT last_insert_rowid()");
+
+    List<T> Query<T>(string sql, Func<SqliteDataReader, T> map, params (string name, object? value)[] args)
+    {
+        using var cmd = Command(sql);
+        foreach (var (n, v) in args) cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
+        using var r = cmd.ExecuteReader();
+        var list = new List<T>();
+        while (r.Read()) list.Add(map(r));
+        return list;
+    }
+
+    public void Dispose()
+    {
+        _conn.Dispose();
+        SqliteConnection.ClearAllPools();
+    }
+}
