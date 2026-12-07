@@ -231,7 +231,7 @@ Scan (on demand, and summarized after each sync):
 ## 12. Robustness
 
 - **iOS schema drift:** resolve tables/columns by introspection (`PRAGMA table_info`), with known alternatives (e.g. `container_item` vs `container_items`). If required fields are missing, show a friendly message and create a **diagnostic zip**: table/column names + row counts, `media_type` distribution, app log, versions. **No track names or personal data** in the diagnostic.
-- **Migration from the prototype:** import `Documents\MyWrapped\snapshots\*.json` (C# snapshot format, see `reference/mywrapped-csharp/Models.cs`), `Documents\MyWrapped\phone\pulls\*` (raw phone DBs), and `reports\*.json`. The owner's first real baseline snapshot (12/2026) must survive.
+- **Migration from the prototype:** import `Documents\MyRewound\snapshots\*.json` (C# snapshot format, see `reference/myrewound-csharp/Models.cs`), `Documents\MyRewound\phone\pulls\*` (raw phone DBs), and `reports\*.json`. (The prototype was first called MyWrapped; a folder still named `Documents\MyWrapped` is read too.) The owner's first real baseline snapshot (12/2026) must survive.
 - **Never write to the phone.** AFC read only.
 - **iTunes writes:** only `PlayedCount`, `PlayedDate`, `Rating`, and playlist membership/creation. Every write path has a preview.
 - Logs in `data\logs\`, rotated.

@@ -17,19 +17,32 @@ public sealed record MigrationItem(DateTimeOffset TakenAt, string? PullFolder, s
 public sealed record MigrationPlan(string From, IReadOnlyList<MigrationItem> Items, IReadOnlyList<string> Reports);
 
 /// <summary>
-/// Imports the MyWrapped prototype's data (SPEC §12): <c>snapshots\*.json</c> (C# snapshot format, see
-/// reference/mywrapped-csharp/Models.cs), <c>phone\pulls\*</c> (raw phone databases) and <c>reports\*.json</c>.
+/// Imports the MyRewound prototype's data (SPEC §12): <c>snapshots\*.json</c> (C# snapshot format, see
+/// reference/myrewound-csharp/Models.cs), <c>phone\pulls\*</c> (raw phone databases) and <c>reports\*.json</c>.
 /// The prototype's folder is only read, never changed.
 /// </summary>
 public sealed class PrototypeImporter(RewoundStore store)
 {
-    public const string ImportedDeviceName = "iPhone (imported from MyWrapped)";
+    public const string ImportedDeviceName = "iPhone (imported from MyRewound)";
 
-    public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MyWrapped");
+    /// <summary>The prototype's folder under Documents.</summary>
+    public const string FolderName = "MyRewound";
+
+    /// <summary>The prototype's earlier name. Its folder may still be called this; it's only read, so it isn't renamed.</summary>
+    public const string LegacyFolderName = "MyWrapped";
+
+    public static string DefaultFolder => FindFolder(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+
+    /// <summary>Documents\MyRewound, or the older Documents\MyWrapped when only that one exists.</summary>
+    public static string FindFolder(string documents)
+    {
+        string current = Path.Combine(documents, FolderName), legacy = Path.Combine(documents, LegacyFolderName);
+        return !Directory.Exists(current) && Directory.Exists(legacy) ? legacy : current;
+    }
 
     public MigrationPlan Plan(string from)
     {
-        if (!Directory.Exists(from)) throw new DirectoryNotFoundException($"There's no MyWrapped folder at {from}.");
+        if (!Directory.Exists(from)) throw new DirectoryNotFoundException($"There's no prototype data folder at {from}.");
 
         // Snapshot files are named snapshot-yyyy-MM-dd.json; pulls are folders named yyyy-MM-dd.
         var jsonByDate = Files(Path.Combine(from, "snapshots"), "snapshot-*.json")
@@ -67,14 +80,14 @@ public sealed class PrototypeImporter(RewoundStore store)
             {
                 var read = PhoneLibraryReader.Read(item.PullFolder, item.TakenAt);
                 result = snapshots.Take(new SnapshotRequest(read, null, device, SnapshotKinds.Migration,
-                    Note: "Imported from MyWrapped (phone database)", TakenAt: item.TakenAt));
+                    Note: "Imported from MyRewound (phone database)", TakenAt: item.TakenAt));
                 CopyPull(item.PullFolder, item.TakenAt);
             }
             else
             {
                 var read = ReadSnapshotJson(item.SnapshotJson!, out bool fromPhone);
                 result = snapshots.Take(new SnapshotRequest(fromPhone ? read : null, fromPhone ? null : read, fromPhone ? device : null,
-                    SnapshotKinds.Migration, Note: "Imported from MyWrapped (snapshot file)", SourceOverride: SnapshotSources.Import,
+                    SnapshotKinds.Migration, Note: "Imported from MyRewound (snapshot file)", SourceOverride: SnapshotSources.Import,
                     TakenAt: item.TakenAt));
             }
             log?.Invoke($"Imported {item.Description}: {result.Tracks:N0} songs.");
@@ -84,7 +97,7 @@ public sealed class PrototypeImporter(RewoundStore store)
         // Keep copies of the prototype's reports for reference (they aren't used for comparisons).
         if (plan.Reports.Count > 0)
         {
-            var dest = Directory.CreateDirectory(Path.Combine(store.DataFolder, "imported", "MyWrapped", "reports"));
+            var dest = Directory.CreateDirectory(Path.Combine(store.DataFolder, "imported", "MyRewound", "reports"));
             foreach (var f in plan.Reports) File.Copy(f, Path.Combine(dest.FullName, Path.GetFileName(f)), overwrite: true);
         }
         store.SetSetting("migrated_from", plan.From);

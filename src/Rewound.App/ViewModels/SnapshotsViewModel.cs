@@ -23,7 +23,7 @@ public sealed record SnapshotItem(long Id, DateTimeOffset TakenAt, string Source
     };
     public string KindText => Kind switch
     {
-        SnapshotKinds.Migration => "From MyWrapped",
+        SnapshotKinds.Migration => "From MyRewound",
         SnapshotKinds.StartOfYear => "Start of year",
         SnapshotKinds.YearEnd => "End of year",
         SnapshotKinds.Auto => "Automatic",

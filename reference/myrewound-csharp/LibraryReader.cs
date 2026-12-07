@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace MyWrapped;
+namespace MyRewound;
 
 /// <summary>Reads the "iTunes Library.xml" / "iTunes Music Library.xml" property list.</summary>
 public static class LibraryReader
@@ -166,7 +166,7 @@ public static class LibraryLocator
         Console.WriteLine("  Music\\Apple Music\\Apple Music Library.musiclibrary\\Library.musicdb");
         Console.WriteLine("iTunes: Edit > Preferences > Advanced > \"Share iTunes Library XML with other applications\".");
         Console.WriteLine();
-        Console.WriteLine("Point MyWrapped at it once (it's remembered):");
-        Console.WriteLine("  MyWrapped --library \"D:\\Path\\To\\Library.musicdb\"");
+        Console.WriteLine("Point MyRewound at it once (it's remembered):");
+        Console.WriteLine("  MyRewound --library \"D:\\Path\\To\\Library.musicdb\"");
     }
 }

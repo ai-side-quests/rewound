@@ -22,6 +22,7 @@ my_spotify_data*/
 logs/
 
 # Local leftovers from the prototype (a copy lives in reference/)
+MyRewound/
 MyWrapped/
 START HERE.md
 CLAUDE.local.md

@@ -10,7 +10,7 @@ public static class Releases
         new("0.2.0", new DateOnly(2026, 12, 6), "The Rewound window",
         [
             "A window to go with the command line: Home, Rewind, Snapshots, Settings, Changelog and About.",
-            "Setup on first start: checks that iTunes is ready (and that Apple Music, Apple Devices or Apple TV aren't taking it over), your name and data folder, linking your iPhone, importing MyWrapped data, and the first snapshot.",
+            "Setup on first start: checks that iTunes is ready (and that Apple Music, Apple Devices or Apple TV aren't taking it over), your name and data folder, linking your iPhone, importing MyRewound data, and the first snapshot.",
             "Take a snapshot with a button, and watch it read your phone and iTunes.",
             "Your Rewind as story pages to flip through: minutes, top songs, artists, albums and genres, your year by month, discoveries, your most obsessed songs and more.",
             "Save a copy of your Rewind, or finalize the year so next year's Rewind compares with it.",
@@ -22,7 +22,7 @@ public static class Releases
             "Reads your iPhone's music library over USB (read only) and your iTunes library.",
             "Snapshots of every song's play count, and plays counted between them, including phone resets and new phones.",
             "Your year's Rewind: top songs, artists, albums and genres, your year by month, discoveries, most obsessed and more.",
-            "Imports your data from the MyWrapped prototype, which is only read.",
+            "Imports your data from the MyRewound prototype, which is only read.",
         ]),
     ];
 

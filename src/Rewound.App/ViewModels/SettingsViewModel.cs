@@ -192,7 +192,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         foreach (var d in store.Devices().OrderBy(d => d.RetiredAt.HasValue).ThenByDescending(d => d.LinkedAt))
         {
             string detail = d.RetiredAt is { } r ? $"Replaced {r.LocalDateTime:MM/dd/yyyy}"
-                : d.Udid is null ? "Imported from MyWrapped; plug the phone in and link it"
+                : d.Udid is null ? "Imported from MyRewound; plug the phone in and link it"
                 : $"Linked {d.LinkedAt.LocalDateTime:MM/dd/yyyy}";
             Phones.Add(new PhoneItem(d.Name, detail, d.RetiredAt.HasValue));
         }

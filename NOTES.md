@@ -7,7 +7,7 @@ Read this before implementing. Each item cost real time to discover.
 - The Microsoft Store **Apple Music** app has **no library XML export**, no scripting/COM, and no import/export.
 - Its library (`Music\Apple Music\Apple Music Library.musiclibrary\Library.musicdb`) is an `hfma` file:
   zlib-compressed and AES-encrypted with a static key. Open-source parsers (amlx, AppMusicLibParser)
-  deliberately do not ship the key "for legal reasons". **We decided not to pursue it.** Don't add it. (`reference/mywrapped-csharp/Program.cs` still calls the removed `MusicDbReader`, so the reference C# won't compile as-is; it's there to read, not to build.)
+  deliberately do not ship the key "for legal reasons". **We decided not to pursue it.** Don't add it. (`reference/myrewound-csharp/Program.cs` still calls the removed `MusicDbReader`, so the reference C# won't compile as-is; it's there to read, not to build.)
 - Installing **Apple Music, Apple Devices or Apple TV** (Store apps) **cripples iTunes**: iTunes then shows only
   podcasts and audiobooks. iTunes works normally again once those apps are uninstalled.
 - When the owner switched back, iTunes reopened its **old pre-Apple-Music library**: playlists and play counts were
@@ -120,7 +120,7 @@ Read this before implementing. Each item cost real time to discover.
 
 ## 7. Prototype behaviour to keep
 
-- **Year logic** (`reference/mywrapped-csharp/ReportBuilder.cs`): baseline = snapshot nearest Jan 1 (±45 days);
+- **Year logic** (`reference/myrewound-csharp/ReportBuilder.cs`): baseline = snapshot nearest Jan 1 (±45 days);
   "lifetime" mode when none exists, with "On Rotation" (last played this year) and "Best New Additions" (added this year).
 - Snapshot pruning: keep the first and last snapshot of each month older than 45 days. In SQLite this matters less;
   keep everything unless size becomes an issue.

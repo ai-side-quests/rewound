@@ -10,7 +10,7 @@ namespace Rewound.Core.Storage;
 public sealed class RewoundStore : IDisposable
 {
     public const string FileName = "rewound.db";
-    const int SchemaVersion = 1;
+    const int SchemaVersion = 2;
 
     readonly SqliteConnection _conn;
     SqliteTransaction? _tx;
@@ -38,6 +38,7 @@ public sealed class RewoundStore : IDisposable
         var store = new RewoundStore(Path.GetFullPath(dataFolder), conn);
         store.Exec("PRAGMA journal_mode = WAL");
         store.Migrate();
+        store.RenameLegacyFolders();
         return store;
     }
 
@@ -50,7 +51,14 @@ public sealed class RewoundStore : IDisposable
 
         using var tx = _conn.BeginTransaction();
         _tx = tx;
-        Exec("""
+        if (version < 1) CreateTables();
+        if (version < 2) RenameLegacyLabels();
+        Exec($"PRAGMA user_version = {SchemaVersion}");
+        tx.Commit();
+        _tx = null;
+    }
+
+    void CreateTables() => Exec("""
             CREATE TABLE device(
                 id INTEGER PRIMARY KEY, udid TEXT UNIQUE, name TEXT NOT NULL, linked_at TEXT NOT NULL, retired_at TEXT);
             CREATE TABLE track(
@@ -88,9 +96,26 @@ public sealed class RewoundStore : IDisposable
                 year INTEGER NOT NULL, generated_at TEXT NOT NULL, finalized INTEGER NOT NULL DEFAULT 0, json TEXT NOT NULL,
                 PRIMARY KEY (year, generated_at));
             """);
-        Exec($"PRAGMA user_version = {SchemaVersion}");
-        tx.Commit();
-        _tx = null;
+
+    // The prototype was first called MyWrapped, then MyRewound. Version 2 renames the labels an import saved under
+    // the old name. (The "migrated_from" setting is a real folder path, so it stays as it is.)
+    void RenameLegacyLabels() => Exec("""
+            UPDATE device SET name = 'iPhone (imported from MyRewound)' WHERE name = 'iPhone (imported from MyWrapped)';
+            UPDATE snapshot SET note = replace(note, 'Imported from MyWrapped', 'Imported from MyRewound')
+                WHERE note LIKE 'Imported from MyWrapped%';
+            """);
+
+    /// <summary>
+    /// Moves the copies of the prototype's reports from imported\MyWrapped to imported\MyRewound. These are Rewound's
+    /// own copies in its data folder; the prototype's folder isn't touched. Left as they are if both folders exist.
+    /// </summary>
+    void RenameLegacyFolders()
+    {
+        string imported = Path.Combine(DataFolder, "imported");
+        string legacy = Path.Combine(imported, "MyWrapped"), current = Path.Combine(imported, "MyRewound");
+        if (!Directory.Exists(legacy) || Directory.Exists(current)) return;
+        try { Directory.Move(legacy, current); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // tried again next time
     }
 
     // ------------------------------------------------------------------ transactions

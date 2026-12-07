@@ -120,7 +120,7 @@ Soft variants are the base color at about 12–20% opacity (about 15% in dark th
 - The window gives setup the whole page area (the rail steps aside); a step list on the left, Back and Next below.
 - Steps: Welcome; iTunes (iTunes installed, Desktop or Store; Apple's iPhone connection answering on its port;
   none of Apple Music, Apple Devices or Apple TV installed); About you (name, data folder); Your iPhone (link);
-  MyWrapped data (only when that folder exists); First snapshot. Every step can be skipped.
+  MyRewound data (only when that folder exists); First snapshot. Every step can be skipped.
 - Nothing makes the profile's database before "About you" (the status bar waits for it).
 
 ### The Rewind pages

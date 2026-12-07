@@ -32,7 +32,7 @@ public static class Program
               --kind manual|start_of_year|year_end
               --dry-run               Read and match, but save nothing
           migrate [--from <folder>] [--dry-run]
-                                      Import the MyWrapped prototype's data (it is only read)
+                                      Import the MyRewound prototype's data (it is only read)
           wrapped [--year N] [--end <snapshot id>] [--out <file>] [--save]
                                       Build the year's Rewind as JSON
           finalize --year N           Save this year's Rewind as the one next year compares with
@@ -163,7 +163,7 @@ public static class Program
         string from = args.Option("--from") ?? PrototypeImporter.DefaultFolder;
         var importer = new PrototypeImporter(store);
         var plan = importer.Plan(from);
-        Console.WriteLine($"MyWrapped data in {plan.From} (read only, nothing there is changed):");
+        Console.WriteLine($"MyRewound data in {plan.From} (read only, nothing there is changed):");
         foreach (var item in plan.Items)
             Console.WriteLine($"  {item.Description}{(item.AlreadyImported ? "  (already imported)" : "")}");
         Console.WriteLine($"  {plan.Reports.Count} report files");

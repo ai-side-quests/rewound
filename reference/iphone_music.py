@@ -7,8 +7,8 @@ Nothing on the phone is changed: the script copies the phone's music database
 Commands
   py iphone_music.py pull        Copy the database off the phone
   py iphone_music.py export      Turn the latest copy into "iPhone Library.xml" + playlist .m3u8 files
-  py iphone_music.py wrapped     pull + export, then run MyWrapped on the phone's play counts
-                                 (extra arguments go to MyWrapped, e.g. --name Alex, or "snapshot")
+  py iphone_music.py wrapped     pull + export, then run MyRewound on the phone's play counts
+                                 (extra arguments go to MyRewound, e.g. --name Alex, or "snapshot")
   py iphone_music.py itunes      Show what would change in iTunes (play counts, last played, playlists)
   py iphone_music.py itunes --apply   ...and actually update iTunes (never lowers a play count)
   py iphone_music.py inspect     Print the database layout (send this to Claude if something fails)
@@ -49,7 +49,7 @@ def documents_dir() -> Path:
 
 
 def data_dir() -> Path:
-    d = Path(os.environ.get("MYWRAPPED_DATA") or documents_dir() / "MyWrapped")
+    d = Path(os.environ.get("MYREWOUND_DATA") or documents_dir() / "MyRewound")
     (d / "phone" / "pulls").mkdir(parents=True, exist_ok=True)
     return d
 
@@ -464,9 +464,9 @@ def inspect():
 
 # ------------------------------------------------------------------- main ----
 
-def run_mywrapped(xml: Path, extra):
-    exe = HERE / "app" / "MyWrapped.exe"
-    cmd = [str(exe)] if exe.exists() else ["dotnet", str(HERE / "app" / "MyWrapped.dll")]
+def run_myrewound(xml: Path, extra):
+    exe = HERE / "app" / "MyRewound.exe"
+    cmd = [str(exe)] if exe.exists() else ["dotnet", str(HERE / "app" / "MyRewound.dll")]
     return subprocess.call(cmd + ["--library", str(xml)] + extra)
 
 
@@ -488,7 +488,7 @@ def main():
         pull()
         xml = export()
         print()
-        sys.exit(run_mywrapped(xml, extra))
+        sys.exit(run_myrewound(xml, extra))
 
 
 if __name__ == "__main__":

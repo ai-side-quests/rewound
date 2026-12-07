@@ -52,7 +52,7 @@ public static class PhoneLinker
         if (imported != null && active.Count == 0 && !newPhone)
         {
             store.UpdateDevice(imported.Id, phone.Device.Udid, name);
-            return new(LinkOutcome.AdoptedImport, name, $"Linked \"{name}\". The history imported from MyWrapped now belongs to it.");
+            return new(LinkOutcome.AdoptedImport, name, $"Linked \"{name}\". The history imported from MyRewound now belongs to it.");
         }
 
         store.InTransaction(() =>

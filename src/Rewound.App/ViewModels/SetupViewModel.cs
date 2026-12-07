@@ -23,7 +23,7 @@ public sealed partial class StepItem(SetupStep step, int number, string label) :
 
 /// <summary>
 /// First-run setup (SPEC §3): the iTunes checks, the profile (name and data folder), linking the phone, importing
-/// the MyWrapped prototype's data when it's there, and the first snapshot. Every step can be skipped; Settings can
+/// the MyRewound prototype's data when it's there, and the first snapshot. Every step can be skipped; Settings can
 /// open setup again.
 /// </summary>
 public sealed partial class SetupViewModel : PageViewModel
@@ -66,7 +66,7 @@ public sealed partial class SetupViewModel : PageViewModel
         SetupStep.Checks => "iTunes",
         SetupStep.Profile => "About you",
         SetupStep.Phone => "Your iPhone",
-        SetupStep.Import => "Your MyWrapped data",
+        SetupStep.Import => "Your MyRewound data",
         _ => "Your first snapshot",
     };
 
@@ -76,7 +76,7 @@ public sealed partial class SetupViewModel : PageViewModel
         SetupStep.Checks => "Rewound reads your library from iTunes, and your phone through Apple's iPhone connection.",
         SetupStep.Profile => "Your name goes on your Rewind. Your data stays in a folder on this PC.",
         SetupStep.Phone => "Link the iPhone you listen on, so Rewound knows its play counts are yours.",
-        SetupStep.Import => "You used the MyWrapped prototype on this PC. Its snapshots can start your history.",
+        SetupStep.Import => "You used the MyRewound prototype on this PC. Its snapshots can start your history.",
         _ => "Rewound counts the plays between snapshots, so the first one is where your history starts.",
     };
 
@@ -97,7 +97,7 @@ public sealed partial class SetupViewModel : PageViewModel
         foreach (var (step, label) in new[]
         {
             (SetupStep.Welcome, "Welcome"), (SetupStep.Checks, "iTunes"), (SetupStep.Profile, "About you"),
-            (SetupStep.Phone, "Your iPhone"), (SetupStep.Import, "MyWrapped data"), (SetupStep.Snapshot, "First snapshot"),
+            (SetupStep.Phone, "Your iPhone"), (SetupStep.Import, "MyRewound data"), (SetupStep.Snapshot, "First snapshot"),
         })
         {
             if (step == SetupStep.Import && !prototype) continue;
@@ -298,7 +298,7 @@ public sealed partial class SetupViewModel : PageViewModel
         finally { IsBusy = false; }
     }
 
-    // ------------------------------------------------------------------ MyWrapped
+    // ------------------------------------------------------------------ MyRewound
 
     [ObservableProperty] public partial string ImportSummary { get; set; } = "";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ImportCommand))] public partial bool CanImport { get; set; }
@@ -323,7 +323,7 @@ public sealed partial class SetupViewModel : PageViewModel
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
         {
-            AppLog.Error("Setup couldn't look at the MyWrapped folder.", e);
+            AppLog.Error("Setup couldn't look at the MyRewound folder.", e);
             ImportSummary = $"Couldn't read it: {e.Message}";
         }
     }
@@ -346,13 +346,13 @@ public sealed partial class SetupViewModel : PageViewModel
                 using var store = _profile.Open();
                 return new PrototypeImporter(store).Import(plan, line => ui.BeginInvoke(() => ImportLog.Add(line)));
             });
-            Say($"Imported {Count(results.Count, "snapshot")}. MyWrapped's folder wasn't changed.", "good");
+            Say($"Imported {Count(results.Count, "snapshot")}. MyRewound's folder wasn't changed.", "good");
             Status.Refresh();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException
                                       or Rewound.Core.Library.PhoneSchemaException)
         {
-            AppLog.Error("Importing MyWrapped data failed.", e);
+            AppLog.Error("Importing MyRewound data failed.", e);
             Say($"The import stopped: {e.Message}", "bad");
         }
         finally { IsBusy = false; }

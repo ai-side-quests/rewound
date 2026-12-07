@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
-using MyWrapped;
+using MyRewound;
 
 Console.OutputEncoding = Encoding.UTF8;
 
@@ -55,7 +55,7 @@ try
         if (key is null)
         {
             Console.ForegroundColor = ConsoleColor.Yellow;
-            Console.WriteLine("Apple Music's library file is encrypted with a fixed 16-character key, which isn't included with MyWrapped.");
+            Console.WriteLine("Apple Music's library file is encrypted with a fixed 16-character key, which isn't included with MyRewound.");
             Console.ResetColor();
             Console.WriteLine("Run once with  --key <the key>  (it's saved to " + store.KeyPath + "),");
             Console.WriteLine("or put it in that file yourself, or set the MUSICDB_AES_KEY environment variable.");
@@ -123,17 +123,17 @@ static void PrintSummary(YearReport r)
 static void PrintHelp()
 {
     Console.WriteLine("""
-MyWrapped — your own Wrapped from your iTunes play counts
+MyRewound — your own Wrapped from your iTunes play counts
 
-  MyWrapped                      Snapshot your library and build this year's report (opens in your browser)
-  MyWrapped snapshot             Just save today's snapshot (for a scheduled task)
-  MyWrapped report --year 2027   Build the report for a specific year
+  MyRewound                      Snapshot your library and build this year's report (opens in your browser)
+  MyRewound snapshot             Just save today's snapshot (for a scheduled task)
+  MyRewound report --year 2027   Build the report for a specific year
 
 Options
   --library "path"                      Library.musicdb (Apple Music) or iTunes Library.xml (remembered)
-  --key <16 chars>                      Apple Music library key (saved to Documents\MyWrapped\key.txt)
+  --key <16 chars>                      Apple Music library key (saved to Documents\MyRewound\key.txt)
   --name Alex                           Name shown on the report (remembered)
-  --data "folder"                       Where snapshots/reports live (default: Documents\MyWrapped)
+  --data "folder"                       Where snapshots/reports live (default: Documents\MyRewound)
   --no-open                             Don't open the report when done
 """);
 }

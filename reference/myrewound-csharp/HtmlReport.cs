@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 
-namespace MyWrapped;
+namespace MyRewound;
 
 public static class HtmlReport
 {

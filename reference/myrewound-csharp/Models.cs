@@ -1,4 +1,4 @@
-namespace MyWrapped;
+namespace MyRewound;
 
 /// <summary>One song from the iTunes library at a point in time.</summary>
 public class TrackInfo

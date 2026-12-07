@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace MyWrapped;
+namespace MyRewound;
 
-/// <summary>Keeps snapshots, reports and settings in Documents\MyWrapped.</summary>
+/// <summary>Keeps snapshots, reports and settings in Documents\MyRewound.</summary>
 public class DataStore
 {
     static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
@@ -19,7 +19,7 @@ public class DataStore
         {
             var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             if (string.IsNullOrEmpty(docs)) docs = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            root = Path.Combine(docs, "MyWrapped");
+            root = Path.Combine(docs, "MyRewound");
         }
         Root = Path.GetFullPath(root);
         Directory.CreateDirectory(SnapshotDir);

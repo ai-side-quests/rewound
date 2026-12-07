@@ -64,7 +64,7 @@ public class PlistTests
 public class MigrationTests
 {
     const string SnapshotJson = """
-        {"TakenLocal":"2026-12-05T22:52:18.1450859-08:00","Source":"C:\\Users\\Alex\\Documents\\MyWrapped\\phone\\iPhone Library.xml","Tracks":[
+        {"TakenLocal":"2026-12-05T22:52:18.1450859-08:00","Source":"C:\\Users\\Alex\\Documents\\MyRewound\\phone\\iPhone Library.xml","Tracks":[
           {"Id":"00000000000D449D","Name":"Song One","Artist":"Band","AlbumArtist":"Band","Album":"LP","Genre":"Rock","Plays":140,
            "DurationMs":215385,"LastPlayed":"2026-11-28T12:23:07-08:00","DateAdded":"2026-06-19T09:11:47-07:00"},
           {"Id":"k:other|x|y","Name":"Song Two","Artist":"Other","AlbumArtist":"","Album":"","Genre":"","Plays":3,"DurationMs":1000,
@@ -75,7 +75,7 @@ public class MigrationTests
     public void Imports_snapshot_files_once_and_leaves_the_source_alone()
     {
         using var tmp = new TempFolder();
-        var from = Directory.CreateDirectory(tmp.Sub("MyWrapped"));
+        var from = Directory.CreateDirectory(tmp.Sub("MyRewound"));
         var snapDir = from.CreateSubdirectory("snapshots");
         var file = Path.Combine(snapDir.FullName, "snapshot-2026-12-05.json");
         File.WriteAllText(file, SnapshotJson);
@@ -104,7 +104,7 @@ public class MigrationTests
     public void Prefers_the_raw_phone_pull_over_the_snapshot_file()
     {
         using var tmp = new TempFolder();
-        var from = Directory.CreateDirectory(tmp.Sub("MyWrapped"));
+        var from = Directory.CreateDirectory(tmp.Sub("MyRewound"));
         File.WriteAllText(Path.Combine(from.CreateSubdirectory("snapshots").FullName, "snapshot-2026-12-05.json"), SnapshotJson);
         var phone = new FakePhoneDb();
         phone.Songs.Add(new(869533, "Song One", "Band", "LP", "Rock", 140, SyncId: 77));
@@ -117,5 +117,49 @@ public class MigrationTests
         Assert.Equal(SnapshotSources.Phone, snap.Source);
         Assert.Equal("000000000000004D", Assert.Single(store.Tracks()).ITunesPid);
         Assert.Single(Directory.GetDirectories(Path.Combine(tmp.Sub("data"), "pulls")));
+    }
+
+    [Fact]
+    public void Finds_the_prototype_folder_under_its_old_name_only_when_the_new_one_is_missing()
+    {
+        using var tmp = new TempFolder();
+        string docs = tmp.Sub("docs");
+        Assert.Equal(Path.Combine(docs, "MyRewound"), PrototypeImporter.FindFolder(docs));
+        Directory.CreateDirectory(Path.Combine(docs, "MyWrapped"));
+        Assert.Equal(Path.Combine(docs, "MyWrapped"), PrototypeImporter.FindFolder(docs));
+        Directory.CreateDirectory(Path.Combine(docs, "MyRewound"));
+        Assert.Equal(Path.Combine(docs, "MyRewound"), PrototypeImporter.FindFolder(docs));
+    }
+
+    [Fact]
+    public void Upgrading_a_profile_renames_labels_saved_under_the_prototypes_old_name()
+    {
+        using var tmp = new TempFolder();
+        string data = tmp.Sub("data");
+        RewoundStore.Open(data).Dispose();
+
+        // Make it look like a version 1 profile with an import from MyWrapped.
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(data, RewoundStore.FileName)};Pooling=False"))
+        {
+            db.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO device(id, udid, name, linked_at) VALUES (1, NULL, 'iPhone (imported from MyWrapped)', '2026-12-05T00:00:00Z');
+                INSERT INTO snapshot(taken_at, source, device_id, kind, note)
+                    VALUES ('2026-12-05T00:00:00Z', 'phone', 1, 'migration', 'Imported from MyWrapped (phone database)');
+                INSERT INTO setting(key, value) VALUES ('migrated_from', 'C:\Docs\MyWrapped');
+                PRAGMA user_version = 1;
+                """;
+            cmd.ExecuteNonQuery();
+        }
+        var reports = Directory.CreateDirectory(Path.Combine(data, "imported", "MyWrapped", "reports"));
+        File.WriteAllText(Path.Combine(reports.FullName, "2026.json"), "{}");
+
+        using var store = RewoundStore.Open(data);
+        Assert.Equal(PrototypeImporter.ImportedDeviceName, Assert.Single(store.Devices()).Name);
+        Assert.Equal("Imported from MyRewound (phone database)", Assert.Single(store.Snapshots()).Note);
+        Assert.Equal(@"C:\Docs\MyWrapped", store.GetSetting("migrated_from"));
+        Assert.True(File.Exists(Path.Combine(data, "imported", "MyRewound", "reports", "2026.json")));
+        Assert.False(Directory.Exists(Path.Combine(data, "imported", "MyWrapped")));
     }
 }
