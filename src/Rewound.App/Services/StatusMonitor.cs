@@ -1,0 +1,131 @@
+﻿using System.Diagnostics;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Rewound.Core.Diagnostics;
+using Rewound.Core.Snapshots;
+using Rewound.Device;
+
+namespace Rewound.App.Services;
+
+/// <summary>
+/// The status bar's iPhone and iTunes pills and the last snapshot. Polls every few seconds off the UI thread:
+/// usbmux for phones (a phone's name needs a lockdown session, so it's asked once and remembered) and the process
+/// list for iTunes. Nothing here talks to iTunes itself, so a slow iTunes can't hold the window up.
+/// </summary>
+public sealed partial class StatusMonitor : ObservableObject
+{
+    static readonly TimeSpan Every = TimeSpan.FromSeconds(3);
+    readonly Profile _profile;
+    readonly DispatcherTimer _timer;
+    readonly Dictionary<string, (string? Name, DateTime AskedAt)> _names = [];
+    HashSet<string> _linked = [];
+    bool _polling;
+
+    public StatusMonitor(Profile profile)
+    {
+        _profile = profile;
+        _timer = new DispatcherTimer { Interval = Every };
+        _timer.Tick += (_, _) => Poll();
+    }
+
+    [ObservableProperty] public partial string PhoneText { get; set; } = "Looking for iPhone";
+    [ObservableProperty] public partial string PhoneTone { get; set; } = "neutral";
+    [ObservableProperty] public partial string PhoneTip { get; set; } = "";
+    [ObservableProperty] public partial string ITunesText { get; set; } = "iTunes";
+    [ObservableProperty] public partial string ITunesTone { get; set; } = "neutral";
+    [ObservableProperty] public partial string ITunesTip { get; set; } = "";
+    [ObservableProperty] public partial string LastSnapshotText { get; set; } = "";
+    /// <summary>A linked phone is plugged in and answering.</summary>
+    [ObservableProperty] public partial bool IsPhoneReady { get; set; }
+
+    public void Start()
+    {
+        Refresh();
+        _timer.Start();
+    }
+
+    public void Stop() => _timer.Stop();
+
+    /// <summary>Re-reads the profile (linked phones, last snapshot) and polls now: after a snapshot or a link.</summary>
+    public void Refresh()
+    {
+        // No profile yet (first run): don't make one just to show the status bar; setup makes it.
+        if (!_profile.Exists)
+        {
+            _linked = [];
+            LastSnapshotText = "No snapshots yet";
+            Poll();
+            return;
+        }
+        try
+        {
+            using var store = _profile.Open();
+            _linked = store.Devices().Where(d => d.Udid != null && d.RetiredAt is null).Select(d => d.Udid!).ToHashSet();
+            var last = store.Snapshots().LastOrDefault();
+            LastSnapshotText = last is null ? "No snapshots yet" : $"Last snapshot {last.TakenAt.LocalDateTime:MM/dd/yyyy h:mm tt}";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            AppLog.Error("Couldn't read the profile for the status bar.", e);
+            LastSnapshotText = "Data folder unavailable";
+        }
+        Poll();
+    }
+
+    async void Poll()
+    {
+        if (_polling) return;
+        _polling = true;
+        try
+        {
+            var (phone, itunes) = await Task.Run(() => (ProbePhone(), ProbeITunes()));
+            (PhoneText, PhoneTone, PhoneTip) = phone;
+            IsPhoneReady = phone.Tone == "good";
+            (ITunesText, ITunesTone, ITunesTip) = itunes;
+        }
+        finally { _polling = false; }
+    }
+
+    (string Text, string Tone, string Tip) ProbePhone()
+    {
+        List<UsbmuxDevice> devices;
+        try { devices = Usbmux.ListDevices(); }
+        catch (IOException) { return ("No iPhone", "neutral", "Apple Mobile Device Service isn't running. It's installed with iTunes."); }
+        if (devices.Count == 0) return ("No iPhone", "neutral", "Plug your iPhone in with a cable (or turn on Wi-Fi sync in iTunes).");
+
+        var d = devices.FirstOrDefault(x => _linked.Contains(x.Udid)) ?? devices.OrderBy(x => x.ConnectionType == "USB" ? 0 : 1).First();
+        string? name = Name(d);
+        string how = d.ConnectionType == "USB" ? "by cable" : "over Wi-Fi";
+        if (name is null) return ("Unlock your iPhone", "warn", "An iPhone is connected, but it's locked or hasn't trusted this PC. Unlock it and tap Trust if it asks.");
+        if (!_linked.Contains(d.Udid)) return ("iPhone not linked", "info", $"\"{name}\" is connected {how}, but it isn't linked to this profile. Link it in Settings.");
+        return ("iPhone connected", "good", $"\"{name}\" is connected {how}.");
+    }
+
+    /// <summary>The phone's name, asked once (and again every 30 seconds while it can't be read).</summary>
+    string? Name(UsbmuxDevice d)
+    {
+        if (_names.TryGetValue(d.Udid, out var known) && (known.Name != null || DateTime.UtcNow - known.AskedAt < TimeSpan.FromSeconds(30)))
+            return known.Name;
+        string? name = PhoneLinker.TryName(d);
+        _names[d.Udid] = (name, DateTime.UtcNow);
+        return name;
+    }
+
+    static (string Text, string Tone, string Tip) ProbeITunes()
+    {
+        var running = Process.GetProcessesByName("iTunes");
+        try
+        {
+            if (running.Length == 0) return ("iTunes closed", "neutral", "Rewound reads iTunes' saved library file while iTunes is closed.");
+            // Until its window has a title, iTunes is still starting (it can take minutes) and won't answer yet.
+            bool ready = running.Any(p => { try { return p.MainWindowHandle != IntPtr.Zero && p.MainWindowTitle.Length > 0; } catch (InvalidOperationException) { return false; } });
+            return ready
+                ? ("iTunes open", "good", "Snapshots read the library from iTunes itself.")
+                : ("iTunes starting", "warn", "iTunes is still starting. Until it's ready, snapshots read its saved library file.");
+        }
+        finally
+        {
+            foreach (var p in running) p.Dispose();
+        }
+    }
+}

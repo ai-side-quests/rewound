@@ -1,0 +1,54 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Laser Show (animated): black grid floor, glass cards, cyan light, angular shapes. Generated from a table; every palette file defines the same keys (docs/UI.md, Themes). -->
+    <Color x:Key="AccentColor">#6FC3DF</Color>
+    <SolidColorBrush x:Key="Surface" Color="#C7080E14"/>
+    <SolidColorBrush x:Key="SurfaceAlt" Color="#D00C151D"/>
+    <SolidColorBrush x:Key="SurfaceHover" Color="#D8122029"/>
+    <SolidColorBrush x:Key="Border" Color="#2A6478"/>
+    <SolidColorBrush x:Key="BorderStrong" Color="#3D8AA3"/>
+    <SolidColorBrush x:Key="TextPrimary" Color="#E6FFFF"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="#8FBCCD"/>
+    <SolidColorBrush x:Key="TextDisabled" Color="#4C6E7B"/>
+    <SolidColorBrush x:Key="TextOnAccent" Color="#031014"/>
+    <SolidColorBrush x:Key="Accent" Color="#6FC3DF"/>
+    <SolidColorBrush x:Key="AccentHover" Color="#85CCE4"/>
+    <SolidColorBrush x:Key="AccentPressed" Color="#62ACC4"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#336FC3DF"/>
+    <SolidColorBrush x:Key="Success" Color="#9BF5E1"/>
+    <SolidColorBrush x:Key="SuccessSoft" Color="#269BF5E1"/>
+    <SolidColorBrush x:Key="Warning" Color="#FFE64D"/>
+    <SolidColorBrush x:Key="WarningSoft" Color="#26FFE64D"/>
+    <SolidColorBrush x:Key="Danger" Color="#F08A1F"/>
+    <SolidColorBrush x:Key="DangerHover" Color="#F29C41"/>
+    <SolidColorBrush x:Key="DangerSoft" Color="#26F08A1F"/>
+    <SolidColorBrush x:Key="Info" Color="#6FC3DF"/>
+    <SolidColorBrush x:Key="InfoSoft" Color="#266FC3DF"/>
+    <SolidColorBrush x:Key="NavBackground" Color="#04070A"/>
+    <SolidColorBrush x:Key="NavItemHover" Color="#0B1820"/>
+    <SolidColorBrush x:Key="NavItemSelected" Color="#336FC3DF"/>
+    <SolidColorBrush x:Key="NavIndicator" Color="#6FC3DF"/>
+    <SolidColorBrush x:Key="StatusBarBackground" Color="#04070A"/>
+    <SolidColorBrush x:Key="ProgressTrack" Color="#12303A"/>
+    <SolidColorBrush x:Key="Overlay" Color="#B0000000"/>
+    <LinearGradientBrush x:Key="ProgressFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#6FC3DF" Offset="0"/>
+        <GradientStop Color="#E6FFFF" Offset="1"/>
+    </LinearGradientBrush>
+    <DropShadowEffect x:Key="CardShadow" Color="#6FC3DF" BlurRadius="18" ShadowDepth="0" Opacity="0.42" RenderingBias="Performance"/>
+    <CornerRadius x:Key="CardRadius">3</CornerRadius>
+    <CornerRadius x:Key="ControlRadius">2</CornerRadius>
+    <CornerRadius x:Key="InputRadius">2</CornerRadius>
+    <FontFamily x:Key="DisplayFont">Bahnschrift, Segoe UI Variable Display, Segoe UI</FontFamily>
+    <!-- The floor: near-black with a faint line every 40 units. LightStreaks runs its lights along the same lines. -->
+    <DrawingBrush x:Key="WindowBackground" TileMode="Tile" Viewport="0,0,40,40" ViewportUnits="Absolute" Viewbox="0,0,40,40" ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#030608" Geometry="M0,0 H40 V40 H0 Z"/>
+                <GeometryDrawing Brush="#14303A" Geometry="M0,0 H40 V1 H0 Z M0,0 H1 V40 H0 Z"/>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <!-- Solid versions for places that need a plain color (the theme menu's swatches). -->
+    <SolidColorBrush x:Key="WindowBackgroundSolid" Color="#030608"/>
+</ResourceDictionary>

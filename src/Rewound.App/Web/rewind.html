@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Rewind</title>
+<link rel="stylesheet" href="rewind.css">
+</head>
+<body>
+<div class="frame">
+  <nav class="progress" id="progress" aria-label="Story pages"></nav>
+  <div class="deck">
+    <button class="flip" id="prev" type="button" aria-label="Previous page" title="Previous page (Left arrow)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <main class="stage" id="stage" aria-live="polite"></main>
+    <button class="flip" id="next" type="button" aria-label="Next page" title="Next page (Right arrow)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+  </div>
+  <footer class="foot">
+    <span id="where"></span>
+    <span class="keys">Left and right arrows flip the pages</span>
+  </footer>
+</div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script src="rewind.js"></script>
+</body>
+</html>

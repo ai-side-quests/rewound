@@ -1,0 +1,17 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <!-- Faces and sizes shared by every theme (docs/UI.md, Type). A theme can only change DisplayFont. -->
+    <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas</FontFamily>
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+    <sys:Double x:Key="CaptionSize">12</sys:Double>
+    <sys:Double x:Key="BodySize">14</sys:Double>
+    <sys:Double x:Key="CardTitleSize">16</sys:Double>
+    <sys:Double x:Key="SubtitleSize">18</sys:Double>
+    <sys:Double x:Key="TitleSize">26</sys:Double>
+    <sys:Double x:Key="MonoSize">13</sys:Double>
+    <sys:Double x:Key="IconSize">16</sys:Double>
+    <sys:Double x:Key="NavIconSize">18</sys:Double>
+</ResourceDictionary>

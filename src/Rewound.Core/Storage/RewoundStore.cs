@@ -213,6 +213,12 @@ public sealed class RewoundStore : IDisposable
         }
     }
 
+    /// <summary>How many songs each snapshot recorded, and how many had been played, by snapshot id.</summary>
+    public Dictionary<long, (int Songs, int Played)> SnapshotSizes() => Query(
+        "SELECT snapshot_id, COUNT(*), SUM(MAX(COALESCE(phone_plays, 0), COALESCE(itunes_plays, 0)) > 0) FROM observation GROUP BY snapshot_id",
+        r => (Id: r.GetInt64(0), Songs: r.GetInt32(1), Played: r.IsDBNull(2) ? 0 : r.GetInt32(2)))
+        .ToDictionary(x => x.Id, x => (x.Songs, x.Played));
+
     public List<ObservationRow> Observations(long? snapshotId = null) => Query(
         "SELECT snapshot_id, track_id, phone_plays, phone_skips, itunes_plays, last_played, rating FROM observation"
         + (snapshotId is null ? "" : " WHERE snapshot_id = $s"),

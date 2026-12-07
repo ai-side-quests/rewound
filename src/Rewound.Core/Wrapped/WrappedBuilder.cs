@@ -230,7 +230,7 @@ public sealed class WrappedBuilder(RewoundStore store)
         return new WrappedReport
         {
             Year = o.Year,
-            Profile = store.GetSetting("profile_name"),
+            Profile = ProfileSettings.Name(store),
             Mode = firstYear ? "firstYear" : "year",
             GeneratedAt = o.Now,
             Period = new Period(from, to, start?.Id, end.Id, start?.TakenAt, end.TakenAt),

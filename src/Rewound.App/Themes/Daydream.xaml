@@ -1,0 +1,44 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Daydream: the light color theme, white and pale blue. Generated from a table; every palette file defines the same keys (docs/UI.md, Themes). -->
+    <Color x:Key="AccentColor">#1673B5</Color>
+    <SolidColorBrush x:Key="WindowBackground" Color="#EAF7FF"/>
+    <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="SurfaceAlt" Color="#F2FAFF"/>
+    <SolidColorBrush x:Key="SurfaceHover" Color="#E1F2FC"/>
+    <SolidColorBrush x:Key="Border" Color="#C3E1F3"/>
+    <SolidColorBrush x:Key="BorderStrong" Color="#76B6DA"/>
+    <SolidColorBrush x:Key="TextPrimary" Color="#102236"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="#48647D"/>
+    <SolidColorBrush x:Key="TextDisabled" Color="#90A9BD"/>
+    <SolidColorBrush x:Key="TextOnAccent" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Accent" Color="#1673B5"/>
+    <SolidColorBrush x:Key="AccentHover" Color="#13629A"/>
+    <SolidColorBrush x:Key="AccentPressed" Color="#105688"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#1F1673B5"/>
+    <SolidColorBrush x:Key="Success" Color="#15803D"/>
+    <SolidColorBrush x:Key="SuccessSoft" Color="#1F15803D"/>
+    <SolidColorBrush x:Key="Warning" Color="#B45309"/>
+    <SolidColorBrush x:Key="WarningSoft" Color="#1FB45309"/>
+    <SolidColorBrush x:Key="Danger" Color="#DC2626"/>
+    <SolidColorBrush x:Key="DangerHover" Color="#BB2020"/>
+    <SolidColorBrush x:Key="DangerSoft" Color="#1FDC2626"/>
+    <SolidColorBrush x:Key="Info" Color="#0F766E"/>
+    <SolidColorBrush x:Key="InfoSoft" Color="#1F0F766E"/>
+    <SolidColorBrush x:Key="NavBackground" Color="#BDECFF"/>
+    <SolidColorBrush x:Key="NavItemHover" Color="#A9E1F7"/>
+    <SolidColorBrush x:Key="NavItemSelected" Color="#1F1673B5"/>
+    <SolidColorBrush x:Key="NavIndicator" Color="#1673B5"/>
+    <SolidColorBrush x:Key="StatusBarBackground" Color="#BDECFF"/>
+    <SolidColorBrush x:Key="ProgressTrack" Color="#D3ECF8"/>
+    <SolidColorBrush x:Key="Overlay" Color="#66102236"/>
+    <LinearGradientBrush x:Key="ProgressFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#1673B5" Offset="0"/>
+        <GradientStop Color="#76B6DA" Offset="1"/>
+    </LinearGradientBrush>
+    <DropShadowEffect x:Key="CardShadow" Color="#102236" BlurRadius="18" ShadowDepth="2" Direction="270" Opacity="0.18" RenderingBias="Performance"/>
+    <CornerRadius x:Key="CardRadius">12</CornerRadius>
+    <CornerRadius x:Key="ControlRadius">8</CornerRadius>
+    <CornerRadius x:Key="InputRadius">6</CornerRadius>
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+</ResourceDictionary>

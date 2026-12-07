@@ -1,0 +1,193 @@
+﻿<Window x:Class="Rewound.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Rewound.App.ViewModels"
+        xmlns:views="clr-namespace:Rewound.App.Views"
+        xmlns:controls="clr-namespace:Rewound.App.Views.Controls"
+        xmlns:services="clr-namespace:Rewound.App.Services"
+        Title="Rewound" Icon="/Assets/rewound.png"
+        Width="1180" Height="840" MinWidth="1000" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowBackground}"
+        Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{DynamicResource BodyFont}"
+        FontSize="{DynamicResource BodySize}"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+        <!-- Each page's view model is shown by its view. -->
+        <DataTemplate DataType="{x:Type vm:HomeViewModel}"><views:HomeView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RewindViewModel}"><views:RewindView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SnapshotsViewModel}"><views:SnapshotsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><views:SettingsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ChangelogViewModel}"><views:ChangelogView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AboutViewModel}"><views:AboutView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SetupViewModel}"><views:SetupView/></DataTemplate>
+
+        <!-- A rail entry, with the dot for unread changes. -->
+        <DataTemplate x:Key="NavEntry" DataType="{x:Type vm:NavItem}">
+            <Grid>
+                <RadioButton Style="{StaticResource NavItem}" GroupName="Rail" Content="{Binding Label}" Tag="{Binding Glyph}"
+                             ToolTip="{Binding ToolTip}" IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}"/>
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" IsHitTestVisible="False"
+                         HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,4"
+                         Visibility="{Binding HasDot, Converter={StaticResource Visible}}"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- A row in the theme menu: icon or palette, name, "Animated", and a check on the theme in use. -->
+        <DataTemplate x:Key="ThemeMenuRow">
+            <Button x:Name="Row" Style="{StaticResource MenuRow}" AutomationProperties.Name="{Binding Label}"
+                    Command="{Binding DataContext.PickThemeCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Value}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="66"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="24"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="Icon" Style="{StaticResource Glyph}" FontSize="{DynamicResource NavIconSize}" Text="{Binding Glyph}" Margin="2,0,0,0"/>
+                    <ContentControl x:Name="Palette" ContentTemplate="{StaticResource Swatches}" Content="{Binding}" Focusable="False" Visibility="Collapsed"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0">
+                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+                        <Border x:Name="Animated" Style="{StaticResource Pill}" Tag="info" Padding="8,1" Margin="10,0,0,0" Visibility="Collapsed">
+                            <TextBlock Text="Animated"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="Check" Grid.Column="2" Style="{StaticResource Glyph}" Text="&#xE73E;" Foreground="{DynamicResource Accent}"
+                               HorizontalAlignment="Right" Visibility="Hidden"/>
+                </Grid>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasSwatches}" Value="True">
+                    <Setter TargetName="Palette" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsAnimated}" Value="True">
+                    <Setter TargetName="Animated" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSoft}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Window.InputBindings>
+        <KeyBinding Modifiers="Control" Key="D1" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Home}"/>
+        <KeyBinding Modifiers="Control" Key="D2" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Rewind}"/>
+        <KeyBinding Modifiers="Control" Key="D3" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Snapshots}"/>
+        <KeyBinding Modifiers="Control" Key="D4" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Settings}"/>
+        <KeyBinding Modifiers="Control" Key="D5" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Changelog}"/>
+        <KeyBinding Modifiers="Control" Key="D6" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.About}"/>
+        <KeyBinding Modifiers="Control" Key="T" Command="{Binding ThemeButtonCommand}"/>
+    </Window.InputBindings>
+
+    <!-- The background is repeated here so a saved picture of the content has it too. -->
+    <Grid Background="{DynamicResource WindowBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="32"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Rail ===== -->
+        <Border Grid.Column="0" Width="232" Background="{DynamicResource NavBackground}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,1,0"
+                Visibility="{Binding IsSetup, Converter={StaticResource NotVisible}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="16,22,12,18">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="/Assets/rewound.png" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <TextBlock Style="{StaticResource Subtitle}" Text="{Binding AppName}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Tagline}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Style="{StaticResource Caption}" Text="{Binding VersionLabel}" Margin="0,2,0,0"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="16,12,16,16">
+                    <Button x:Name="ThemeButton" Style="{StaticResource IconButton}" HorizontalAlignment="Left" AutomationProperties.Name="Theme"
+                            Content="{Binding ThemeGlyph}" ToolTip="{Binding ThemeToolTip}" Command="{Binding ThemeButtonCommand}"/>
+                    <Popup IsOpen="{Binding IsThemeMenuOpen, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+                           PlacementTarget="{Binding ElementName=ThemeButton}" Placement="Top" HorizontalOffset="-14" VerticalOffset="4">
+                        <!-- Room around the card for its shadow. -->
+                        <Border Style="{StaticResource Card}" Margin="14" Padding="8" MinWidth="270"
+                                TextElement.Foreground="{DynamicResource TextPrimary}" TextElement.FontFamily="{DynamicResource BodyFont}"
+                                TextElement.FontSize="{DynamicResource BodySize}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Caption}" Text="Theme" Margin="10,6,10,8"/>
+                                <ItemsControl ItemsSource="{Binding Settings.BasicThemes}" ItemTemplate="{StaticResource ThemeMenuRow}" Focusable="False"/>
+                                <Border Height="1" Background="{DynamicResource Border}" Margin="6"/>
+                                <ItemsControl ItemsSource="{Binding Settings.ColorThemeChoices}" ItemTemplate="{StaticResource ThemeMenuRow}" Focusable="False"/>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Credit}" Margin="0,10,0,0"/>
+                </StackPanel>
+
+                <StackPanel Margin="12,0">
+                    <ItemsControl ItemsSource="{Binding MainPages}" ItemTemplate="{StaticResource NavEntry}" Focusable="False"/>
+                    <!-- The jobs above the line, everything else below it. -->
+                    <Border Height="1" Background="{DynamicResource Border}" Margin="8,8,8,12"/>
+                    <ItemsControl ItemsSource="{Binding OtherPages}" ItemTemplate="{StaticResource NavEntry}" Focusable="False"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Laser Show's moving lights, behind the page. Still and empty in every other theme. -->
+        <controls:LightStreaks Grid.Column="1" IsRunning="{Binding LightsOn}"/>
+
+        <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" Focusable="False"/>
+
+        <!-- ===== Status bar ===== -->
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{DynamicResource StatusBarBackground}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="12,0" LastChildFill="False">
+                <Border DockPanel.Dock="Left" Style="{StaticResource Pill}" Tag="{Binding Status.PhoneTone}" ToolTip="{Binding Status.PhoneTip}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Fill="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}" Margin="0,1,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Status.PhoneText}"/>
+                    </StackPanel>
+                </Border>
+                <Border DockPanel.Dock="Left" Style="{StaticResource Pill}" Tag="{Binding Status.ITunesTone}" ToolTip="{Binding Status.ITunesTip}" Margin="8,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Fill="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}" Margin="0,1,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Status.ITunesText}"/>
+                    </StackPanel>
+                </Border>
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding TodayText}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding Status.LastSnapshotText}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding BusyText}" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== Dialog overlay ===== -->
+        <Grid Grid.RowSpan="2" Grid.ColumnSpan="2" Background="{DynamicResource Overlay}" DataContext="{Binding Dialogs}"
+              Visibility="{Binding IsOpen, Converter={StaticResource Visible}}">
+            <Border Style="{StaticResource Card}" MinWidth="360" MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Subtitle}" Text="{Binding Title}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                        <Button Style="{StaticResource SecondaryButton}" Content="{Binding CancelText}" MinWidth="90" IsCancel="True"
+                                Command="{Binding CancelCommand}" Visibility="{Binding ShowCancel, Converter={StaticResource Visible}}"/>
+                        <Button x:Name="ConfirmButton" Content="{Binding ConfirmText}" MinWidth="90" Margin="8,0,0,0" IsDefault="True" Command="{Binding ConfirmCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsDanger}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource Danger}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

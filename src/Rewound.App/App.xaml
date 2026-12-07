@@ -1,0 +1,19 @@
+<Application x:Class="Rewound.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:helpers="clr-namespace:Rewound.App.Helpers"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- The palette comes first: ThemeManager replaces this one with the chosen theme's. -->
+                <ResourceDictionary Source="Themes/Light.xaml"/>
+                <ResourceDictionary Source="Themes/Typography.xaml"/>
+                <ResourceDictionary Source="Themes/Controls.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="Visible"/>
+            <helpers:NotVisibleConverter x:Key="NotVisible"/>
+            <helpers:NotConverter x:Key="NotRunning"/>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

@@ -1,0 +1,171 @@
+# Rewound UI design (milestone 2)
+
+How the app window looks and behaves. The shell is native WPF (XAML, CommunityToolkit.Mvvm); only the Rewind story
+pages are HTML in WebView2, so they can reuse the report styling and become share images later (SPEC §2, §7).
+Everything here is written for Rewound; no code is taken from other projects.
+
+## Layout
+
+```
+┌──────────────┬──────────────────────────────────────────────────────┐
+│ [icon] Rewound│  Page title (26, semibold)                           │
+│ tagline       │  caption (12, secondary)                             │
+│ v0.2.0        │                                                      │
+│               │  ┌ card ───────────────────────────────────────┐     │
+│ ▌⌂ Home       │  │ Card header (16, semibold)                  │     │
+│  ▶ Rewind     │  │ ...                                         │     │
+│  ◷ Snapshots  │  └─────────────────────────────────────────────┘     │
+│ ───────────── │  [ Primary ] [ Secondary ]                           │
+│  ⚙ Settings   │  progress card / banners / results                   │
+│  ☰ Changelog •│                                                      │
+│  ⓘ About      │                                                      │
+│               │                                                      │
+│ [theme btn]   │                                                      │
+│ credits       │                                                      │
+├──────────────┴──────────────────────────────────────────────────────┤
+│ (● iPhone connected) (● iTunes open)        Working…  Last snapshot 12/06/2026 8:59 PM  12/06/2026 │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+- **Window:** 1180 × 840 by default, minimum 1000 × 700, centered; size and maximized state remembered. Title bar
+  follows the theme (dark title bar in dark themes, via `DwmSetWindowAttribute` 20).
+- **Rail:** 232 wide, its own background, 1 px border on the right.
+  - Top (margins 16/22/12/18): 32 px app icon + "Rewound" (subtitle style), then the tagline and the version as captions.
+  - Pages: 40 px tall items, radius 8, 4 apart. Each has a 3 px accent bar on the left when selected, an 18 px Segoe Fluent
+    icon in a 40 px column, then the name. Hover and selected backgrounds come from the theme.
+  - A 1 px line separates the main jobs (Home, Rewind, Snapshots) from the rest (Settings, Changelog, About).
+  - Changelog shows an 8 px accent dot while this version's changes are unread.
+  - Bottom: the theme button (36 × 36 icon button) and a one-line credit.
+- **Page area:** scrollable; content in a column at most 1100 wide, margins 32 (28 at the top).
+- **Status bar:** 32 tall, full width, top border. Left: pills. Right: busy text, last snapshot, today's date (captions).
+- **Dialogs:** never `MessageBox`. A dimmed overlay over the whole window with a centered card (360–520 wide):
+  title, message, then right-aligned buttons (Secondary for Cancel; Primary or Danger for the action).
+
+## Type
+
+| Use | Size | Weight / face |
+|---|---|---|
+| Page title | 26 | SemiBold, display face |
+| Subtitle (rail name, dialog title) | 18 | SemiBold, display face |
+| Card header | 16 | SemiBold, display face, 12 below |
+| Body | 14 | Segoe UI Variable Text |
+| Caption, hints, pills | 12 | secondary color (pills SemiBold) |
+| Mono (paths, versions, details) | 13 | Cascadia Mono, Consolas |
+| Icons | 16 (18 in the rail) | Segoe Fluent Icons, Segoe MDL2 Assets |
+
+Text renders with display formatting and layout rounding on, so it stays crisp.
+
+## Controls
+
+- **Card:** surface background, 1 px border, radius 12, padding 20, soft drop shadow (blur 18, depth 2, straight down).
+- **Buttons:** radius 8, padding 14 × 8, min height 36, hand cursor, half opacity when disabled.
+  Primary (accent fill, text-on-accent), Secondary (surface fill, strong border), Danger (red fill), Ghost
+  (transparent, hover fill), Icon (36 × 36 ghost with one glyph), Link (accent text, no chrome).
+- **Text box:** radius 6, padding 10 × 7, min height 36, strong border that turns accent on focus.
+- **Switch:** 40 × 22 track (radius 11) with a 16 px white thumb and an "On"/"Off" label; accent track when on.
+  Used for every on/off setting, right-aligned on a row with the setting's name and a hint underneath.
+- **Pill:** fully rounded, padding 10 × 3, soft tinted background with matching 12 px SemiBold text.
+- **Banner:** 4 px colored bar on the left, soft tinted fill, radius 8, padding 12, an icon before the text.
+  Info, Success, Warning, Danger.
+- **Progress bar:** 14 tall, fully rounded, track color plus a gradient fill (accent → cyan).
+- **Table:** header row on the alt surface with rounded top corners; rows with a bottom border and hover fill;
+  a result pill at the end of each row (green, amber, red, or gray for neutral).
+
+## Jobs (snapshot, later sync and health)
+
+A page that runs a job is laid out as: title and caption → cards with the choices → Run (Primary) and Cancel
+(Secondary, only while running) → a progress card (label, percent, bar, sub-label, elapsed time) → result banners →
+a Results card (summary, an Open link to any output, and a table of steps: time, action, target, details, result).
+One base view model drives this for every job: ask first (return false to stop), then do the work with
+steps, log rows and a cancellation token. The status bar shows what's running, and closing the window mid-job asks first.
+
+## Themes
+
+Every color is a named brush swapped live (`DynamicResource`); a theme is one palette file with the same keys.
+The theme button steps through **Follow Windows → Dark → Light** (Ctrl+T). With "More color themes" on in
+Settings, it opens a menu of every theme instead: each row shows the theme's palette as five small swatches,
+its name, an "Animated" pill where it applies, and a check on the one in use.
+
+Brush keys: WindowBackground, Surface, SurfaceAlt, SurfaceHover, Border, BorderStrong, TextPrimary,
+TextSecondary, TextDisabled, TextOnAccent, Accent, AccentHover, AccentPressed, AccentSoft, Success(+Soft),
+Warning(+Soft), Danger(+Soft, +Hover), Info(+Soft), NavBackground, NavItemHover, NavItemSelected, NavIndicator,
+StatusBarBackground, ProgressTrack, ProgressFill (gradient), Overlay, plus the card shadow, three corner radii
+(card 12, control 8, input 6) and the display font, so a theme can change its shape too.
+
+| Theme | Feel | Window / surface / border | Text / secondary | Accent | Success / warning / danger |
+|---|---|---|---|---|---|
+| **Light** | clean gray-white | `#F5F6F8` / `#FFFFFF` / `#E3E6EB` | `#111318` / `#5B6472` | `#2563EB` | `#15803D` / `#B45309` / `#DC2626` |
+| **Dark** | near-black blue-gray | `#0F1115` / `#171A21` / `#262B35` | `#E6E8EC` / `#A0A7B4` | `#4F8CFF` | `#4ADE80` / `#FBBF24` / `#F87171` |
+| **Laser Show** (animated) | black floor with a faint 40-unit grid, cyan glow, angular | near-black / dark glass / `#2A6478` | `#E6FFFF` / `#8FBCCD` | `#6FC3DF` | `#9BF5E1` / `#FFE64D` / `#F08A1F` |
+| **Stage Lights** | black with red lights | `#12181C` / `#182126` / `#2B373E` | `#DDEAF2` / `#9DB0BB` | `#EE5F56` | `#98D2D3` / `#F2C14E` / `#FF6F9C` |
+| **Night Drive** | deep navy and steel with an orange light | `#0D1723` / `#14212F` / `#263B4E` | `#E1FFFF` / `#9DBBCE` | `#EC6C2E` | `#5FD4A0` / `#F5C451` / `#FF6B7A` |
+| **Daydream** | the light color theme: white and pale blue | `#EAF7FF` / `#FFFFFF` / `#C3E1F3` | `#102236` / `#48647D` | `#1673B5` | `#15803D` / `#B45309` / `#DC2626` |
+| **Vinyl** | dark ember brown, orange and pale yellow | `#170603` / `#240804` / `#472012` | `#FBFCB6` / `#D69A64` | `#E05F1D` | `#9BD37A` / `#FBD45C` / `#FF6166` |
+| **Cassette** | warm gray, sand, yellow and sky blue | `#33322E` / `#43423E` / `#5F5E57` | `#E3E4DC` / `#D6C9A0` | `#79C3DC` | `#A8D58D` / `#E4DD8C` / `#F79A8A` |
+
+Soft variants are the base color at about 12–20% opacity (about 15% in dark themes). Hover is a step lighter
+(dark) or darker (light) than the base. Light themes use a dark text-on-accent only where white wouldn't read.
+
+- **Laser Show** uses radius 3/2/2, the Bahnschrift display face, a cyan glow instead of a drop shadow, and
+  semi-transparent cards. Its animation is light streaks (a bright 2 px line with a faint 9 px glow, fading from
+  the tail) running along random grid lines behind the page every few seconds, mostly cyan with an occasional
+  orange. They stay still when "Animations in animated themes" is off or Windows has animations turned off.
+- The Rewind pages (WebView2) get the same palette as CSS custom properties, pushed again on every theme change.
+  The pages themselves keep the Rewind look (dark, bright glows) in every theme; only the frame around them follows it.
+
+### Setup (first run)
+
+- Shown at start when setup isn't done and there's no profile in the data folder yet; a profile that already exists
+  marks setup done without showing it. Settings has "Run setup again".
+- The window gives setup the whole page area (the rail steps aside); a step list on the left, Back and Next below.
+- Steps: Welcome; iTunes (iTunes installed, Desktop or Store; Apple's iPhone connection answering on its port;
+  none of Apple Music, Apple Devices or Apple TV installed); About you (name, data folder); Your iPhone (link);
+  MyWrapped data (only when that folder exists); First snapshot. Every step can be skipped.
+- Nothing makes the profile's database before "About you" (the status bar waits for it).
+
+### The Rewind pages
+
+- `src/Rewound.App/Web/rewind.{html,css,js}`, copied next to the exe and served to WebView2 under a made-up host
+  name (`rewind.rewound.example`). The page can't navigate anywhere else, open windows or show browser menus.
+- The app sends JSON messages: `theme`, `report` (the same JSON as `rewound wrapped`), `message` (a note instead of
+  pages) and `go`. The page sends `ready`, `pages`, `page` (the one on screen, kept while switching pages) and `shown`.
+- It uses `WebView2CompositionControl`, which draws inside the WPF window: dialogs and menus show over it, and its
+  size follows the layout on mixed-DPI setups (the HWND-based control didn't). It needs the Windows SDK projection,
+  so the app targets `net10.0-windows10.0.19041.0`.
+- Library text goes into the page as text nodes, never HTML. Charts: one series, bars at most 24 px, values on hover
+  and keyboard focus, the tallest one labeled.
+- Story pages can be checked in a browser too: `window.rewind.handle({type: "report", report})` when there's no host.
+
+## Settings page
+
+Saved as each change is made (no Save button; typed text saves after a short pause). One card per group, then
+"Reset to defaults" and "Stored in <path> · Open folder" at the bottom. A success banner confirms one-off actions;
+an error banner has a Dismiss link.
+
+- **Appearance:** Theme (Follow Windows / Light / Dark radio buttons); More color themes (switch, then the six as
+  radio buttons with swatches); Animations in animated themes (switch, only with color themes on); Open on (start page).
+- **Profile and phones** (SPEC §11): name, linked phones, "Link a new phone", data folder, count source.
+- Later milestones add snapshots and reminders, tray, playlist sync, exclusions, updates, export/import and diagnostics.
+
+App settings (theme, window, start page, changelog seen) are kept in `%APPDATA%\Rewound\settings.json`; profile
+settings stay in the profile's database (SPEC §4).
+
+## Pages and keys
+
+| Page | Key | What |
+|---|---|---|
+| Home | Ctrl+1 | This year so far, the phone/iTunes state, last snapshot, and "Take a snapshot". |
+| Rewind | Ctrl+2 | The year's story pages (WebView2), year arrows, Refresh, Save a copy, Finalize year. |
+| Snapshots | Ctrl+3 | Take a snapshot (job pattern) and the history list. |
+| Settings | Ctrl+4 | See above. |
+| Changelog | Ctrl+5 | Releases newest first: a version pill, a "Current" pill with a green dot, the date, a title and bullet points. |
+| About | Ctrl+6 | Big icon, name, version pill, tagline, description, credit; "This copy" details with **Copy details**, and links to open the data and log folders. |
+| Theme | Ctrl+T | The theme button. |
+| Help | F1 | How Rewound works (later). |
+
+## Status bar (Rewound)
+
+- **iPhone pill:** green "iPhone connected" (device name in the tooltip), gray "No iPhone", amber "iPhone locked"
+  or "Not trusted" when lockdown refuses. Polled through usbmux (cheap) every few seconds.
+- **iTunes pill:** green "iTunes open", gray "iTunes closed", amber "iTunes starting" (process up, COM not answering yet).
+- **Right side:** busy text while a job runs, "Last snapshot MM/DD/YYYY h:mm AM", today's date.
