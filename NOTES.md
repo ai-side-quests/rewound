@@ -79,6 +79,13 @@ Read this before implementing. Each item cost real time to discover.
   `CO_E_SERVER_EXEC_FAILURE` (0x80080005); neither process was elevated. The cause: iTunes can take **~4 minutes**
   to finish starting, and COM fails until it has; afterwards it connected instantly. In auto mode Rewound falls back
   to the shared XML with a warning. Plan for COM to be unavailable sometimes, and never let it block a snapshot.
+- **Store iTunes has no Apple Mobile Device Service.** Its usbmux (`AMDS64\AppleMobileDeviceProcess.exe`, port 27015)
+  starts with iTunes, or at sign-in from the package's startup task `AppleMobileDeviceProcess` ("iTunes Mobile Device
+  Helper"), which the manifest ships **disabled**. Once started it keeps running after iTunes closes, until sign-out.
+  So after a restart, with the helper off, nothing can reach the phone even though Windows lists it on USB
+  (`USB\VID_05AC&PID_12xx`). Seen 12/07/2026: the helper was off ("disabled by user"), and the tray's automatic
+  snapshot couldn't run until iTunes was opened. Only the user can turn a startup task on; Rewound detects it and
+  points them to Settings > Apps > Startup.
 - The built-in **Music** playlist (SpecialKind 6) still contains **music videos and voice memos**, so filter every
   track. Blank text properties and unset dates come back as null, not empty values.
 

@@ -137,6 +137,67 @@
                 </StackPanel>
             </Border>
 
+            <!-- ===== Tray and reminders ===== -->
+            <Border Style="{StaticResource PageCard}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Snapshots and reminders"/>
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" IsChecked="{Binding TrayMode}"
+                                  AutomationProperties.Name="Run Rewound in the tray when Windows starts"/>
+                        <StackPanel>
+                            <TextBlock Text="Run Rewound in the tray when Windows starts"/>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="It waits in the notification area, so it can take a snapshot when your iPhone connects and remind you when it's time. Closing the window leaves it there; right-click its icon to quit."/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource Banner}" Tag="warn" Margin="0,10,0,0" Visibility="{Binding HasTrayNote, Converter={StaticResource Visible}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Open startup apps" VerticalAlignment="Top" Margin="12,0,0,0"
+                                    Command="{Binding OpenStartupAppsCommand}"/>
+                            <TextBlock TextWrapping="Wrap" Text="{Binding TrayNote}"/>
+                        </DockPanel>
+                    </Border>
+
+                    <DockPanel Margin="0,16,0,0">
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" IsChecked="{Binding AutoSnapshots}"
+                                  AutomationProperties.Name="Take a snapshot when my iPhone connects"/>
+                        <StackPanel>
+                            <TextBlock Text="Take a snapshot when my iPhone connects"/>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="At most once a day, while Rewound is running. In the first week of January, it's your start-of-year snapshot."/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <DockPanel Margin="0,16,0,0">
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" IsChecked="{Binding StartOfYearReminder}"
+                                  AutomationProperties.Name="Remind me to take a start-of-year snapshot"/>
+                        <StackPanel>
+                            <TextBlock Text="Remind me to take a start-of-year snapshot"/>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="In the first week of January, until there's a snapshot from the new year."/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <DockPanel Margin="0,16,0,0">
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" IsChecked="{Binding RewindReminder}"
+                                  AutomationProperties.Name="Tell me when my year is ready to rewind"/>
+                        <StackPanel>
+                            <TextBlock Text="Tell me when my year is ready to rewind"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0" IsEnabled="{Binding RewindReminder}">
+                                <TextBlock Style="{StaticResource Caption}" Text="From" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <Button Style="{StaticResource IconButton}" Content="&#xE76B;" ToolTip="Earlier month" Command="{Binding PreviousMonthCommand}"
+                                        AutomationProperties.Name="Earlier month"/>
+                                <TextBlock Text="{Binding RewindMonthText}" FontWeight="SemiBold" MinWidth="92" TextAlignment="Center" VerticalAlignment="Center"/>
+                                <Button Style="{StaticResource IconButton}" Content="&#xE76C;" ToolTip="Later month" Command="{Binding NextMonthCommand}"
+                                        AutomationProperties.Name="Later month"/>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="From the first of that month. In the tray, reminders are notifications; otherwise they wait for you on Home."/>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
             <!-- ===== Data ===== -->
             <Border Style="{StaticResource PageCard}">
                 <StackPanel>

@@ -145,7 +145,11 @@ an error banner has a Dismiss link.
 - **Appearance:** Theme (Follow Windows / Light / Dark radio buttons); More color themes (switch, then the six as
   radio buttons with swatches); Animations in animated themes (switch, only with color themes on); Open on (start page).
 - **Profile and phones** (SPEC §11): name, linked phones, "Link a new phone", data folder, count source.
-- Later milestones add snapshots and reminders, tray, playlist sync, exclusions, updates, export/import and diagnostics.
+- **Snapshots and reminders** (SPEC §5, §11): Run Rewound in the tray when Windows starts (switch; a warning banner
+  with "Open startup apps" when Windows has it turned off in its startup apps); Take a snapshot when my iPhone connects;
+  Remind me to take a start-of-year snapshot; Tell me when my year is ready to rewind, with a month stepper
+  (‹ December ›).
+- Later milestones add playlist sync, exclusions, updates, export/import and diagnostics.
 
 App settings (theme, window, start page, changelog seen) are kept in `%APPDATA%\Rewound\settings.json`; profile
 settings stay in the profile's database (SPEC §4).
@@ -162,6 +166,32 @@ settings stay in the profile's database (SPEC §4).
 | About | Ctrl+6 | Big icon, name, version pill, tagline, description, credit; "This copy" details with **Copy details**, and links to open the data and log folders. |
 | Theme | Ctrl+T | The theme button. |
 | Help | F1 | How Rewound works (later). |
+
+## Tray mode
+
+- One switch: Rewound starts with Windows (HKCU `Run`, `"Rewound.exe" --tray`) with only its notification-area icon,
+  and closing the window hides it there. The first time, a notification says it's still running. Turning tray mode
+  off removes the Run value and the icon (and brings a hidden window back).
+- The icon is Shell_NotifyIcon on a hidden window of the app's own (no WinForms). Click: open the window. Right-click:
+  a native menu, light or dark like the app's theme: **Open Rewound** (default), **Take a snapshot now**, **Your
+  Rewind**, then **Quit Rewound**. The tooltip says when the last snapshot was taken, or that one is running.
+- Notifications go through the icon, so Windows shows them as toasts; clicking one opens the page it's about.
+- While hidden, the status poll slows from 3 to 30 seconds, and leaving the Rewind page frees its web view.
+- One Rewound per settings file: starting it again brings the running one's window to the front.
+- **Automatic snapshots:** when the linked phone is ready (connected, unlocked, trusted), wait 45 seconds, then take
+  the day's snapshot on the Snapshots page like any other (iPhone and iTunes, and only with the phone). At most one a
+  day; a failed try is retried after 20 minutes, up to three a day, and the last failure is a notification. The
+  first one in January 1–7 is the start-of-year snapshot. Not while setup is on screen.
+- **Can't reach the iPhone:** Store iTunes has no Apple Mobile Device Service; its connection runs from the package's
+  startup app "iTunes Mobile Device Helper", which ships off (its state is in HKCU
+  `…\AppModel\SystemAppData\AppleInc.iTunes_…\AppleMobileDeviceProcess`, `State` 2 or 4 = on). When usbmux doesn't
+  answer but Windows lists an iPhone on USB
+  (`USB\VID_05AC&PID_12xx`), the iPhone pill turns amber, "Can't reach iPhone", with the fix in its tooltip; in tray
+  mode one notification per run says so. Settings and setup's connection check warn while the helper is off, with
+  "Open startup apps". Only the person can turn a startup app on, so Rewound never tries.
+- **Reminders:** start-of-year (January 1–7, until there's a snapshot from the new year) and "ready to rewind" (from
+  the chosen month, when the year has snapshots). Each is a notification once a year in tray mode. Home shows the
+  same reminder as a banner with a button (Take a snapshot / Open your Rewind) until it's done or dismissed.
 
 ## Status bar (Rewound)
 

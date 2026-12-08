@@ -14,7 +14,7 @@ namespace Rewound.App.Services;
 /// </summary>
 public sealed partial class StatusMonitor : ObservableObject
 {
-    static readonly TimeSpan Every = TimeSpan.FromSeconds(3);
+    static readonly TimeSpan Every = TimeSpan.FromSeconds(3), InTheTray = TimeSpan.FromSeconds(30);
     readonly Profile _profile;
     readonly DispatcherTimer _timer;
     readonly Dictionary<string, (string? Name, DateTime AskedAt)> _names = [];
@@ -37,6 +37,8 @@ public sealed partial class StatusMonitor : ObservableObject
     [ObservableProperty] public partial string LastSnapshotText { get; set; } = "";
     /// <summary>A linked phone is plugged in and answering.</summary>
     [ObservableProperty] public partial bool IsPhoneReady { get; set; }
+    /// <summary>An iPhone is plugged in, but Apple's iPhone connection isn't running, so nothing can reach it.</summary>
+    [ObservableProperty] public partial bool IsPhoneUnreachable { get; set; }
 
     public void Start()
     {
@@ -45,6 +47,13 @@ public sealed partial class StatusMonitor : ObservableObject
     }
 
     public void Stop() => _timer.Stop();
+
+    /// <summary>While the window is hidden in the tray, poll every 30 seconds instead of every 3 (SPEC §5).</summary>
+    public bool Background
+    {
+        get => _timer.Interval == InTheTray;
+        set => _timer.Interval = value ? InTheTray : Every;
+    }
 
     /// <summary>Re-reads the profile (linked phones, last snapshot) and polls now: after a snapshot or a link.</summary>
     public void Refresh()
@@ -79,26 +88,34 @@ public sealed partial class StatusMonitor : ObservableObject
         try
         {
             var (phone, itunes) = await Task.Run(() => (ProbePhone(), ProbeITunes()));
-            (PhoneText, PhoneTone, PhoneTip) = phone;
+            (PhoneText, PhoneTone, PhoneTip, _) = phone;
             IsPhoneReady = phone.Tone == "good";
+            IsPhoneUnreachable = phone.Unreachable;
             (ITunesText, ITunesTone, ITunesTip) = itunes;
         }
         finally { _polling = false; }
     }
 
-    (string Text, string Tone, string Tip) ProbePhone()
+    (string Text, string Tone, string Tip, bool Unreachable) ProbePhone()
     {
         List<UsbmuxDevice> devices;
         try { devices = Usbmux.ListDevices(); }
-        catch (IOException) { return ("No iPhone", "neutral", "Apple Mobile Device Service isn't running. It's installed with iTunes."); }
-        if (devices.Count == 0) return ("No iPhone", "neutral", "Plug your iPhone in with a cable (or turn on Wi-Fi sync in iTunes).");
+        catch (IOException)
+        {
+            // Apple's connection isn't running. If Windows sees an iPhone on USB, say why Rewound can't reach it.
+            string advice = AppleConnection.Advice(AppleConnection.HelperEnabled());
+            return AppleConnection.IPhonePluggedIn()
+                ? ("Can't reach iPhone", "warn", $"Your iPhone is plugged in. {advice}", true)
+                : ("No iPhone", "neutral", advice, false);
+        }
+        if (devices.Count == 0) return ("No iPhone", "neutral", "Plug your iPhone in with a cable (or turn on Wi-Fi sync in iTunes).", false);
 
         var d = devices.FirstOrDefault(x => _linked.Contains(x.Udid)) ?? devices.OrderBy(x => x.ConnectionType == "USB" ? 0 : 1).First();
         string? name = Name(d);
         string how = d.ConnectionType == "USB" ? "by cable" : "over Wi-Fi";
-        if (name is null) return ("Unlock your iPhone", "warn", "An iPhone is connected, but it's locked or hasn't trusted this PC. Unlock it and tap Trust if it asks.");
-        if (!_linked.Contains(d.Udid)) return ("iPhone not linked", "info", $"\"{name}\" is connected {how}, but it isn't linked to this profile. Link it in Settings.");
-        return ("iPhone connected", "good", $"\"{name}\" is connected {how}.");
+        if (name is null) return ("Unlock your iPhone", "warn", "An iPhone is connected, but it's locked or hasn't trusted this PC. Unlock it and tap Trust if it asks.", false);
+        if (!_linked.Contains(d.Udid)) return ("iPhone not linked", "info", $"\"{name}\" is connected {how}, but it isn't linked to this profile. Link it in Settings.", false);
+        return ("iPhone connected", "good", $"\"{name}\" is connected {how}.", false);
     }
 
     /// <summary>The phone's name, asked once (and again every 30 seconds while it can't be read).</summary>

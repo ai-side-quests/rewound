@@ -7,6 +7,15 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.3.0", new DateOnly(2026, 12, 7), "Tray mode",
+        [
+            "Rewound can wait in the notification area, starting with Windows: turn it on in Settings or at the end of setup. Closing the window leaves it there; right-click its icon to quit.",
+            "A snapshot by itself when your iPhone connects, at most once a day. In the first week of January it's your start-of-year snapshot.",
+            "Reminders: take your start-of-year snapshot in the first week of January, and your year is ready to rewind from the month you choose (December unless you change it). In the tray they're notifications; otherwise they wait for you on Home.",
+            "Starting Rewound while it's already running brings up its window instead of a second copy.",
+            "When your iPhone is plugged in but Apple's iPhone connection isn't running, the status bar says \"Can't reach iPhone\" and why. With iTunes from the Microsoft Store, that connection needs \"iTunes Mobile Device Helper\" turned on in Windows' startup apps (or iTunes opened once after a restart); setup and Settings point you there.",
+            "Setup's \"Open Installed apps\" button now opens Windows Settings.",
+        ]),
         new("0.2.0", new DateOnly(2026, 12, 6), "The Rewound window",
         [
             "A window to go with the command line: Home, Rewind, Snapshots, Settings, Changelog and About.",

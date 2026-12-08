@@ -40,6 +40,7 @@ public sealed partial class SnapshotsViewModel : JobViewModel
     readonly Profile _profile;
     readonly StatusMonitor _status;
     SnapshotSource _source = SnapshotSource.Both;
+    string? _automaticKind;
 
     public SnapshotsViewModel(Profile profile, StatusMonitor status, Dialogs dialogs) : base(dialogs)
     {
@@ -91,14 +92,34 @@ public sealed partial class SnapshotsViewModel : JobViewModel
         OnPropertyChanged(nameof(HasHistory));
     }
 
+    /// <summary>
+    /// An automatic snapshot (the linked phone connected): the iPhone and iTunes, whatever the page has chosen, and
+    /// only with the phone. Shown here like any other. True if it was saved.
+    /// </summary>
+    public async Task<bool> RunAutomatic(string kind)
+    {
+        if (IsRunning) return false;
+        _automaticKind = kind;
+        try { await Run(); }
+        finally { _automaticKind = null; }
+        return Succeeded;
+    }
+
     protected override async Task<string> Execute(CancellationToken cancel)
     {
+        bool automatic = _automaticKind != null;
         var options = new SnapshotOptions
         {
-            PhoneOnly = _source == SnapshotSource.PhoneOnly,
-            ITunesOnly = _source == SnapshotSource.ITunesOnly,
+            PhoneOnly = !automatic && _source == SnapshotSource.PhoneOnly,
+            ITunesOnly = !automatic && _source == SnapshotSource.ITunesOnly,
+            RequirePhone = automatic,
+            Kind = _automaticKind ?? SnapshotKinds.Manual,
         };
         SetSteps(options.PhoneOnly || options.ITunesOnly ? 2 : 3);
+        if (automatic)
+            Log("Automatic", _automaticKind == SnapshotKinds.StartOfYear
+                ? "Your iPhone connected: taking this year's start-of-year snapshot."
+                : "Your iPhone connected: taking today's snapshot.", "Started", "info");
         var reporter = new Reporter(this);
         var run = await Sta.Run(() =>
         {

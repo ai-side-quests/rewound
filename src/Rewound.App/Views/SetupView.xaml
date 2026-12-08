@@ -204,6 +204,16 @@
                             </StackPanel>
                             <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
                                        Text="The snapshot opens on the Snapshots page, where you can watch it read your phone and iTunes."/>
+
+                            <DockPanel Margin="0,20,0,0">
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" IsChecked="{Binding RunInTray}"
+                                          AutomationProperties.Name="Run Rewound in the system tray when Windows starts"/>
+                                <StackPanel>
+                                    <TextBlock Text="Run Rewound in the system tray when Windows starts"/>
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="Then it takes a snapshot by itself when your iPhone connects (once a day at most), and reminds you at the start of the year and when your Rewind is ready. You can change this in Settings."/>
+                                </StackPanel>
+                            </DockPanel>
                         </StackPanel>
                     </Border>
 

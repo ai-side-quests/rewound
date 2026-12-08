@@ -30,6 +30,10 @@ public sealed class AppSettings
     public string? ChangelogSeen { get; set; }
     /// <summary>First-run setup was finished or skipped (or wasn't needed: the profile was already there).</summary>
     public bool SetupDone { get; set; }
+    /// <summary>Tray mode: Rewound starts with Windows in the notification area, and closing the window leaves it there.</summary>
+    public bool TrayMode { get; set; }
+    /// <summary>The "still running in the tray" notification was shown once.</summary>
+    public bool TrayHintShown { get; set; }
 
     public static string DefaultDataFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), AppInfo.Name);

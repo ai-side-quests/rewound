@@ -50,9 +50,17 @@ public static class SetupChecks
 
         bool answers = PhoneConnectionAnswers();
         bool service = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{DeviceService}") is { } key && Dispose(key);
+        bool helperOff = itunes.Store && AppleConnection.HelperEnabled() == false;
         results.Add((answers, itunes.Found, itunes.Store, service) switch
         {
+            // Store iTunes: its connection starts with iTunes, or at sign-in from a startup app that ships turned off.
+            (true, _, true, _) when helperOff => new("Apple's iPhone connection is running, for now",
+                $"It started with iTunes and stops when you restart. Turn on \"{AppleConnection.HelperName}\" in Windows' startup apps so your iPhone connects without opening iTunes.",
+                CheckState.Warn, "Open startup apps", AppleConnection.StartupApps),
             (true, _, _, _) => new("Apple's iPhone connection is running", "Rewound uses it to read your phone's music library. It only reads; it never writes to the phone.", CheckState.Good),
+            (false, true, true, _) when helperOff => new("Apple's iPhone connection isn't running",
+                $"Open iTunes once (it can take a few minutes the first time), then check again. To have it start with Windows, turn on \"{AppleConnection.HelperName}\" in startup apps.",
+                CheckState.Warn, "Open startup apps", AppleConnection.StartupApps),
             (false, false, _, _) => new("No iPhone connection yet", "It comes with iTunes.", CheckState.Bad),
             (false, true, true, _) => new("Apple's iPhone connection isn't running",
                 "It starts with iTunes. Open iTunes once (it can take a few minutes the first time), then check again.", CheckState.Warn),

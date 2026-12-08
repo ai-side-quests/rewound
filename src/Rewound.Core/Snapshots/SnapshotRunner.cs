@@ -14,6 +14,8 @@ public sealed record SnapshotOptions
     /// <summary>auto: live iTunes if it's open (falling back to its XML if it doesn't answer), else the XML. Or com, xml.</summary>
     public string ITunesFrom { get; init; } = "auto";
     public string Kind { get; init; } = SnapshotKinds.Manual;
+    /// <summary>Stop if the linked phone isn't connected, instead of taking an iTunes-only snapshot.</summary>
+    public bool RequirePhone { get; init; }
     /// <summary>Read and match, but save nothing.</summary>
     public bool DryRun { get; init; }
 }
@@ -62,7 +64,7 @@ public sealed class SnapshotRunner(RewoundStore store)
             if (match is null)
             {
                 string why = linked.Count == 0 ? "No phone is linked yet." : $"\"{linked[0].Name}\" isn't connected.";
-                if (o.PhoneOnly) throw new SnapshotException(why);
+                if (o.PhoneOnly || o.RequirePhone) throw new SnapshotException(why);
                 say.Warn($"{why} Taking an iTunes-only snapshot.");
             }
             else

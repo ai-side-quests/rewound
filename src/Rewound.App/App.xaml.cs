@@ -14,17 +14,35 @@ namespace Rewound.App;
 /// Starts Rewound: settings, theme, log, then the window. Command line (for testing and screenshots):
 /// --data &lt;folder&gt;, --settings &lt;file&gt;, --page &lt;name&gt;, --theme &lt;name&gt;, --screenshot &lt;png&gt; (save
 /// a picture of the window and close; the window opens off screen and never takes the focus), --story &lt;ids|all&gt;
-/// (with --page rewind: one picture per story page, named after the page), --step &lt;name&gt; (a setup step).
+/// (with --page rewind: one picture per story page, named after the page), --step &lt;name&gt; (a setup step),
+/// --size &lt;W&gt;x&lt;H&gt; (the screenshot window's size), --scroll end (the page scrolled to its end).
+/// --tray: started with Windows; in tray mode the window stays hidden until the tray icon is clicked.
 /// </summary>
 public partial class App : Application
 {
+    SingleInstance? _instance;
+    TrayIcon? _tray;
+    MainWindow? _window;
+    MainViewModel? _main;
+    SettingsStore? _settings;
+    ThemeManager? _themes;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         var args = e.Args;
         string? Option(string name) => Array.IndexOf(args, name) is int i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        string? screenshot = Option("--screenshot");
+        bool fromStartup = args.Contains(StartWithWindows.TrayArgument);
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-        var settings = new SettingsStore(Option("--settings"));
+        var settings = _settings = new SettingsStore(Option("--settings"));
+        if (screenshot is null)
+        {
+            // Already running: that one shows its window (unless this is Windows starting us again), and this one ends.
+            _instance = SingleInstance.Claim(settings.FilePath, signal: !fromStartup, () => Dispatcher.BeginInvoke(() => ShowWindow()));
+            if (_instance is null) { Shutdown(); return; }
+        }
         var profile = new Profile(settings, Option("--data"));
         AppLog.Initialize(profile.DataFolder);
         AppLog.Info($"{AppInfo.Name} {AppInfo.Version} started.");
@@ -35,13 +53,13 @@ public partial class App : Application
             MessageBox.Show($"Something went wrong: {x.Exception.Message}\n\nThe details are in the log.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
         };
 
-        var themes = new ThemeManager();
+        var themes = _themes = new ThemeManager();
         var theme = Enum.TryParse<AppTheme>(Option("--theme"), true, out var t) ? t : settings.Current.Theme;
         themes.Apply(theme);
 
-        var main = new MainViewModel(settings, themes, profile);
-        var window = new MainWindow(main, themes, settings.Current);
-        string? screenshot = Option("--screenshot");
+        var main = _main = new MainViewModel(settings, themes, profile, manageStartup: Option("--settings") is null && screenshot is null);
+        var window = _window = new MainWindow(main, themes, settings.Current);
+        window.Closed += (_, _) => Shutdown();
         if (screenshot != null)
         {
             window.ShowActivated = false;
@@ -50,8 +68,10 @@ public partial class App : Application
             window.Left = -20000;
             window.Top = -20000;
             window.WindowState = WindowState.Normal;
-            window.Width = 1180;
-            window.Height = 840;
+            // --size WxH: a taller window shows more of a long page.
+            var size = Option("--size")?.Split('x') is [var w, var h] && double.TryParse(w, out var sw) && double.TryParse(h, out var sh) ? (sw, sh) : (1180, 840);
+            window.Width = size.Item1;
+            window.Height = size.Item2;
             window.RememberSize = false;
         }
         MainWindow = window;
@@ -61,21 +81,138 @@ public partial class App : Application
         main.Go(Enum.TryParse<Page>(Option("--page"), true, out var p) ? p : firstRun ? Page.Setup : settings.Current.StartPage);
         if (main.CurrentPage is SetupViewModel setup && Enum.TryParse<SetupStep>(Option("--step"), true, out var step) && setup.Steps.Any(s => s.Step == step))
             setup.GoToStep(step);
-        window.Show();
-        main.Status.Start();
 
         if (screenshot != null)
         {
+            window.Show();
+            main.Status.Start();
             RewindView.Still = true;
-            _ = SaveScreenshot(window, main, screenshot, Option("--story"));
+            _ = SaveScreenshot(window, main, screenshot, Option("--story"), Option("--scroll") == "end");
+            return;
+        }
+
+        window.HideOnClose = () => _tray != null;
+        window.HiddenToTray += (_, _) => HiddenToTray();
+        main.TrayModeChanged += (_, on) => { if (on) AddTray(); else RemoveTray(); };
+        main.Status.PropertyChanged += (_, x) => { if (x.PropertyName == nameof(StatusMonitor.LastSnapshotText)) UpdateTip(); };
+        main.Snapshots.PropertyChanged += (_, x) => { if (x.PropertyName == nameof(JobViewModel.IsRunning)) UpdateTip(); };
+
+        if (settings.Current.TrayMode)
+        {
+            AddTray();
+            // The exe may have moved since tray mode was turned on: point Windows at this one.
+            if (Option("--settings") is null && !StartWithWindows.IsSet) StartWithWindows.Set(true);
+        }
+        // Started with Windows in tray mode: only the icon, until it's clicked.
+        if (fromStartup && _tray != null && !firstRun) main.Status.Background = true;
+        else window.Show();
+        main.Status.Start();
+        main.Automation.Start();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _main?.Automation.Stop();
+        _tray?.Dispose();
+        _instance?.Dispose();
+        base.OnExit(e);
+    }
+
+    // ------------------------------------------------------------------ tray mode
+
+    void AddTray()
+    {
+        if (_tray != null || _main is null) return;
+        _tray = new TrayIcon(TrayTip())
+        {
+            Menu = TrayMenu,
+            Dark = () => _themes?.Showing.IsDark ?? false,
+        };
+        _tray.Clicked += (_, _) => ShowWindow();
+        _main.Automation.Notify = (title, text, page) => _tray?.Notify(title, text, () => ShowWindow(page));
+    }
+
+    void RemoveTray()
+    {
+        if (_tray is null || _main is null) return;
+        _main.Automation.Notify = null;
+        _tray.Dispose();
+        _tray = null;
+        // Without the icon there'd be no way back to a hidden window.
+        if (_window is { IsVisible: false }) ShowWindow();
+    }
+
+    IReadOnlyList<TrayMenuItem> TrayMenu()
+    {
+        if (_main is null) return [];
+        var main = _main;
+        return
+        [
+            new("Open Rewound", () => ShowWindow(), IsDefault: true),
+            new(main.IsBusy ? "Taking a snapshot…" : "Take a snapshot now", () => { ShowWindow(); main.TakeSnapshot(); }, Enabled: !main.IsBusy),
+            new("Your Rewind", () => ShowWindow(Page.Rewind)),
+            TrayMenuItem.Separator,
+            new("Quit Rewound", Quit),
+        ];
+    }
+
+    string TrayTip() => _main is null ? AppInfo.Name
+        : _main.IsBusy ? $"{AppInfo.Name}: taking a snapshot…"
+        : $"{AppInfo.Name}\n{_main.Status.LastSnapshotText}";
+
+    void UpdateTip()
+    {
+        if (_tray != null) _tray.Tip = TrayTip();
+    }
+
+    /// <summary>Brings the window up (from the tray, or from a second start), on <paramref name="page"/> if given.</summary>
+    void ShowWindow(Page? page = null)
+    {
+        if (_window is null || _main is null) return;
+        if (!_window.IsVisible)
+        {
+            _window.Show();
+            _main.Status.Background = false;
+            _main.Status.Refresh();
+            if (page is null) _main.RefreshPage();
+        }
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Activate();
+        if (page is { } p) _main.Go(p);
+    }
+
+    void HiddenToTray()
+    {
+        if (_main is null || _settings is null) return;
+        _main.Status.Background = true;
+        // The Rewind pages run a browser engine; a hidden window doesn't need it.
+        if (_main.CurrentPage is RewindViewModel) _main.Go(Page.Home);
+        if (!_settings.Current.TrayHintShown)
+        {
+            _tray?.Notify("Rewound is still running",
+                "It's in the notification area, ready to take a snapshot when your iPhone connects. Right-click its icon to quit.",
+                () => ShowWindow());
+            _settings.Current.TrayHintShown = true;
+            _settings.Save();
         }
     }
 
+    void Quit()
+    {
+        if (_window is null) return;
+        _window.Quitting = true;
+        // A snapshot is running: the window asks first, so it has to be on screen. Otherwise just end (the window
+        // may never have been shown, and closing one that wasn't doesn't end the app).
+        if (_main?.IsBusy == true) { ShowWindow(); _window.Close(); }
+        else Shutdown();
+    }
+
     /// <summary>Waits for the page to settle (data loads, status probes), then saves the window's content as a PNG.</summary>
-    static async Task SaveScreenshot(Window window, MainViewModel main, string file, string? story)
+    static async Task SaveScreenshot(Window window, MainViewModel main, string file, string? story, bool scrollToEnd)
     {
         await Task.Delay(TimeSpan.FromSeconds(4));
         if (RewindView.Current is { } rewind) await Task.WhenAny(rewind.FirstShow, Task.Delay(TimeSpan.FromSeconds(20)));
+        if (scrollToEnd && FindScroller(window) is { } scroller) scroller.ScrollToEnd();
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
 
@@ -92,6 +229,18 @@ public partial class App : Application
         }
         else await Save(await Render(window), file);
         window.Close();
+    }
+
+    /// <summary>The page's scroll area: the first ScrollViewer that can scroll, depth first.</summary>
+    static System.Windows.Controls.ScrollViewer? FindScroller(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is System.Windows.Controls.ScrollViewer { ScrollableHeight: > 0 } found) return found;
+            if (FindScroller(child) is { } deeper) return deeper;
+        }
+        return null;
     }
 
     /// <summary>The window's content as a bitmap, with the Rewind web view drawn in (a bitmap render leaves it blank).</summary>

@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -71,6 +72,19 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty] public partial string BannerText { get; set; } = "";
     [ObservableProperty] public partial string BannerTone { get; set; } = "good";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(LinkPhoneCommand))] public partial bool IsLinking { get; set; }
+    [ObservableProperty] public partial bool TrayMode { get; set; }
+    [ObservableProperty] public partial bool AutoSnapshots { get; set; } = true;
+    [ObservableProperty] public partial bool StartOfYearReminder { get; set; } = true;
+    [ObservableProperty] public partial bool RewindReminder { get; set; } = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RewindMonthText))] public partial int RewindMonth { get; set; } = 12;
+    [ObservableProperty] public partial string TrayNote { get; set; } = "";
+
+    public string RewindMonthText => CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(RewindMonth);
+    public bool HasTrayNote => TrayNote.Length > 0;
+    partial void OnTrayNoteChanged(string value) => OnPropertyChanged(nameof(HasTrayNote));
+
+    /// <summary>Turns tray mode on or off (the setting, the Run key and the icon); set by the window. False: Windows said no.</summary>
+    public Func<bool, bool>? SetTrayMode { get; set; }
 
     public bool HasBanner => BannerText.Length > 0;
     public bool HasPhones => Phones.Count > 0;
@@ -85,11 +99,18 @@ public sealed partial class SettingsViewModel : PageViewModel
         ThemeAnimations = _settings.Current.ThemeAnimations;
         StartPages.Sync(_settings.Current.StartPage);
         SyncThemes();
+        TrayMode = _settings.Current.TrayMode;
+        UpdateTrayNote();
         try
         {
             using var store = _profile.Open();
             ProfileName = ProfileSettings.Name(store) ?? "";
             CountSources.Sync(ProfileSettings.CountSource(store));
+            var schedule = ProfileSettings.Schedule(store);
+            AutoSnapshots = schedule.AutoSnapshots;
+            StartOfYearReminder = schedule.StartOfYearReminder;
+            RewindReminder = schedule.RewindReminderMonth > 0;
+            RewindMonth = schedule.RewindReminderMonth > 0 ? schedule.RewindReminderMonth : 12;
             LoadPhones(store);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
@@ -183,6 +204,56 @@ public sealed partial class SettingsViewModel : PageViewModel
             Banner($"Couldn't save: {e.Message}", "bad");
         }
     }
+
+    // ---- tray mode, automatic snapshots and reminders
+
+    partial void OnTrayModeChanged(bool value)
+    {
+        if (_loading) return;
+        if (SetTrayMode?.Invoke(value) == false)
+        {
+            _loading = true;
+            TrayMode = !value;
+            _loading = false;
+            Banner("Windows didn't let Rewound change its startup apps, so nothing changed. The log has the details.", "bad");
+            return;
+        }
+        SaveStatus = "Saved";
+        UpdateTrayNote();
+    }
+
+    void UpdateTrayNote()
+    {
+        var notes = new List<string>();
+        if (TrayMode && StartWithWindows.IsDisabledByWindows)
+            notes.Add("Rewound is turned off in Windows' startup apps, so it won't start with Windows. Turn it on in Settings > Apps > Startup.");
+        if (AppleConnection.HelperEnabled() == false)
+            notes.Add($"\"{AppleConnection.HelperName}\" is turned off in Windows' startup apps. It's what lets Rewound reach your iPhone, so until iTunes " +
+                      "has been opened after a restart, automatic snapshots can't happen. Turn it on in Settings > Apps > Startup.");
+        TrayNote = string.Join("\n\n", notes);
+    }
+
+    partial void OnAutoSnapshotsChanged(bool value)
+    {
+        if (!_loading) WithStore(store => ProfileSettings.SetAutoSnapshots(store, value));
+    }
+
+    partial void OnStartOfYearReminderChanged(bool value)
+    {
+        if (!_loading) WithStore(store => ProfileSettings.SetStartOfYearReminder(store, value));
+    }
+
+    partial void OnRewindReminderChanged(bool value) => SaveRewindMonth();
+
+    [RelayCommand] void PreviousMonth() { RewindMonth = RewindMonth == 1 ? 12 : RewindMonth - 1; SaveRewindMonth(); }
+    [RelayCommand] void NextMonth() { RewindMonth = RewindMonth == 12 ? 1 : RewindMonth + 1; SaveRewindMonth(); }
+
+    void SaveRewindMonth()
+    {
+        if (!_loading) WithStore(store => ProfileSettings.SetRewindReminderMonth(store, RewindReminder ? RewindMonth : 0));
+    }
+
+    [RelayCommand] void OpenStartupApps() => Shell.Open(AppleConnection.StartupApps);
 
     // ---- phones
 

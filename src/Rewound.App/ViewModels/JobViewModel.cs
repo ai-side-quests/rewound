@@ -45,6 +45,8 @@ public abstract partial class JobViewModel : PageViewModel
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(CancelCommand))]
     public partial bool IsRunning { get; set; }
     [ObservableProperty] public partial bool HasRun { get; set; }
+    /// <summary>The last run finished and did its work (it wasn't stopped and didn't fail).</summary>
+    public bool Succeeded { get; private set; }
     [ObservableProperty] public partial double Percent { get; set; }
     [ObservableProperty] public partial string ProgressLabel { get; set; } = "";
     [ObservableProperty] public partial string ProgressDetail { get; set; } = "";
@@ -76,6 +78,7 @@ public abstract partial class JobViewModel : PageViewModel
         Percent = 0;
         _step = -1;
         HasRun = IsRunning = true;
+        Succeeded = false;
         _watch.Restart();
         ElapsedText = Elapsed(TimeSpan.Zero);
         _clock.Start();
@@ -86,6 +89,7 @@ public abstract partial class JobViewModel : PageViewModel
             ProgressLabel = "Done";
             BannerTone = "good";
             BannerText = done;
+            Succeeded = true;
         }
         catch (OperationCanceledException)
         {

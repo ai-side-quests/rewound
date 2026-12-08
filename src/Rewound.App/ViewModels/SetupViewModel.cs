@@ -91,6 +91,8 @@ public sealed partial class SetupViewModel : PageViewModel
     public override void Shown()
     {
         _plan = null;
+        // First run: suggested. Run again: as it is now.
+        RunInTray = _settings.Current.TrayMode || !_settings.Current.SetupDone;
         bool prototype = Directory.Exists(PrototypeImporter.DefaultFolder);
         Steps.Clear();
         int n = 0;
@@ -157,10 +159,18 @@ public sealed partial class SetupViewModel : PageViewModel
         _takeSnapshot();
     }
 
+    /// <summary>The last step's "Run Rewound in the tray when Windows starts" (SPEC §3). On unless tray mode was turned off.</summary>
+    [ObservableProperty] public partial bool RunInTray { get; set; } = true;
+
+    /// <summary>Turns tray mode on or off; set by the window. False: Windows said no.</summary>
+    public Func<bool, bool>? SetTrayMode { get; set; }
+
     void Done()
     {
         _settings.Current.SetupDone = true;
         _settings.Save();
+        // Only from the last step, where the box is on screen: skipping setup changes nothing.
+        if (Step == SetupStep.Snapshot && RunInTray != _settings.Current.TrayMode) SetTrayMode?.Invoke(RunInTray);
     }
 
     // ------------------------------------------------------------------ iTunes checks

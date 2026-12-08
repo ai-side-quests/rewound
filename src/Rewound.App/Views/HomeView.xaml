@@ -25,6 +25,20 @@
             <TextBlock Style="{StaticResource PageTitle}" Text="{Binding Greeting}"/>
             <TextBlock Style="{StaticResource PageCaption}" Text="Your year in music so far, from your iPhone and iTunes. Take a snapshot whenever your phone is plugged in."/>
 
+            <!-- A reminder: the start-of-year snapshot, or the year ready to rewind. -->
+            <Border Style="{StaticResource Banner}" Tag="info" Margin="0,0,0,16" Visibility="{Binding HasReminder, Converter={StaticResource Visible}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Button Style="{StaticResource SecondaryButton}" Content="{Binding ReminderAction}" Command="{Binding FollowReminderCommand}"/>
+                        <Button Style="{StaticResource LinkButton}" Content="Dismiss" Margin="12,0,0,0" Command="{Binding DismissReminderCommand}"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding ReminderTitle}"/>
+                        <TextBlock TextWrapping="Wrap" Text="{Binding ReminderText}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <!-- Snapshot: what's connected, and the button. -->
             <Border Style="{StaticResource PageCard}">
                 <DockPanel>

@@ -30,26 +30,33 @@ public sealed partial class MainViewModel : ObservableObject
     readonly SettingsStore _settings;
     readonly ThemeManager _themes;
     readonly Dictionary<Page, PageViewModel> _pages;
+    readonly bool _manageStartup;
 
-    public MainViewModel(SettingsStore settings, ThemeManager themes, Profile profile)
+    /// <param name="manageStartup">
+    /// Whether tray mode may change Windows' Run key: not for a test run with its own settings file, which would
+    /// otherwise take the real one's place.
+    /// </param>
+    public MainViewModel(SettingsStore settings, ThemeManager themes, Profile profile, bool manageStartup = true)
     {
         _settings = settings;
         _themes = themes;
+        _manageStartup = manageStartup;
         Profile = profile;
         Dialogs = new Dialogs();
         Status = new StatusMonitor(profile);
 
         Snapshots = new SnapshotsViewModel(profile, Status, Dialogs);
-        Settings = new SettingsViewModel(settings, themes, profile, Status, Dialogs);
+        Automation = new Automation(profile, Status, Snapshots) { Paused = () => IsSetup };
+        Settings = new SettingsViewModel(settings, themes, profile, Status, Dialogs) { SetTrayMode = SetTrayMode };
         _pages = new()
         {
-            [Page.Home] = new HomeViewModel(profile, Status, TakeSnapshot),
+            [Page.Home] = new HomeViewModel(profile, Status, TakeSnapshot, () => Go(Page.Rewind)),
             [Page.Rewind] = new RewindViewModel(profile, themes, Dialogs) { GoTo = page => Go(page) },
             [Page.Snapshots] = Snapshots,
             [Page.Settings] = Settings,
             [Page.Changelog] = new ChangelogViewModel(),
             [Page.About] = new AboutViewModel(profile, settings),
-            [Page.Setup] = new SetupViewModel(settings, profile, Status, Dialogs, Go, TakeSnapshot),
+            [Page.Setup] = new SetupViewModel(settings, profile, Status, Dialogs, Go, TakeSnapshot) { SetTrayMode = SetTrayMode },
         };
         Settings.RunSetup = () => Go(Page.Setup);
 
@@ -78,6 +85,7 @@ public sealed partial class MainViewModel : ObservableObject
     public Dialogs Dialogs { get; }
     public StatusMonitor Status { get; }
     public SnapshotsViewModel Snapshots { get; }
+    public Automation Automation { get; }
     public SettingsViewModel Settings { get; }
     public IReadOnlyList<NavItem> MainPages { get; }
     public IReadOnlyList<NavItem> OtherPages { get; }
@@ -93,8 +101,30 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Setup has the window to itself: the rail steps aside.</summary>
     public bool IsSetup => CurrentPage is SetupViewModel;
 
-    /// <summary>Home's and setup's "Take a snapshot": the Snapshots page, running.</summary>
-    void TakeSnapshot()
+    /// <summary>Tray mode was turned on or off (the app adds or removes the tray icon).</summary>
+    public event EventHandler<bool>? TrayModeChanged;
+
+    /// <summary>
+    /// Turns tray mode on or off: the setting, starting with Windows (the Run key), and the icon. False if Windows
+    /// wouldn't change the Run key; the setting is then left as it was.
+    /// </summary>
+    public bool SetTrayMode(bool on)
+    {
+        if (_manageStartup && !StartWithWindows.Set(on)) return false;
+        if (_settings.Current.TrayMode != on)
+        {
+            _settings.Current.TrayMode = on;
+            _settings.Save();
+        }
+        TrayModeChanged?.Invoke(this, on);
+        return true;
+    }
+
+    /// <summary>Re-reads the page on show: after the window comes back from the tray, things may have changed.</summary>
+    public void RefreshPage() => CurrentPage?.Shown();
+
+    /// <summary>Home's, setup's and the tray's "Take a snapshot": the Snapshots page, running.</summary>
+    public void TakeSnapshot()
     {
         Go(Page.Snapshots);
         _ = Snapshots.RunCommand.ExecuteAsync(null);

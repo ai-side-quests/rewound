@@ -42,7 +42,9 @@ public static class Shell
     {
         try
         {
-            if (Directory.Exists(target) || File.Exists(target) || target.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            // Folders and files Rewound points at, web pages, and pages of Windows Settings.
+            if (Directory.Exists(target) || File.Exists(target) || target.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                || target.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase))
                 Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Rewound.App.Services;
 using Rewound.Core.Diagnostics;
+using Rewound.Core.Snapshots;
 using Rewound.Core.Storage;
 using Rewound.Core.Wrapped;
 
@@ -14,10 +15,15 @@ public sealed record Stat(string Value, string Label, string? Tip = null);
 /// <summary>A song or artist in a short list on Home.</summary>
 public sealed record TopItem(int Rank, string Title, string Subtitle, string PlaysText);
 
-/// <summary>Home: this year so far (from the same numbers as the Rewind), and the way to take a snapshot.</summary>
-public sealed partial class HomeViewModel(Profile profile, StatusMonitor status, Action takeSnapshot) : PageViewModel
+/// <summary>
+/// Home: this year so far (from the same numbers as the Rewind), the way to take a snapshot, and the reminders
+/// (SPEC §5) as a banner: the start-of-year snapshot in the first week of January, and "ready to rewind".
+/// </summary>
+public sealed partial class HomeViewModel(Profile profile, StatusMonitor status, Action takeSnapshot, Action openRewind) : PageViewModel
 {
     int _loads;
+    Reminder? _reminder;
+    bool _startOfYearDismissed;
 
     public override string Title => "Home";
     public StatusMonitor Status { get; } = status;
@@ -37,7 +43,54 @@ public sealed partial class HomeViewModel(Profile profile, StatusMonitor status,
 
     public override void Shown() => _ = Load();
 
+    [ObservableProperty] public partial string ReminderTitle { get; set; } = "";
+    [ObservableProperty] public partial string ReminderText { get; set; } = "";
+    [ObservableProperty] public partial string ReminderAction { get; set; } = "";
+    [ObservableProperty] public partial bool HasReminder { get; set; }
+
     [RelayCommand] void TakeSnapshot() => takeSnapshot();
+
+    [RelayCommand]
+    void FollowReminder()
+    {
+        if (_reminder == Reminder.Rewind) openRewind();
+        else takeSnapshot();
+    }
+
+    /// <summary>Hides the banner: "ready to rewind" until next year, the start-of-year one until Rewound restarts.</summary>
+    [RelayCommand]
+    void DismissReminder()
+    {
+        if (_reminder == Reminder.Rewind)
+        {
+            try
+            {
+                using var store = profile.Open();
+                store.SetSetting(ProfileSettings.RewindBannerDismissedKey, DateTime.Now.Year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                AppLog.Error("Couldn't save that the reminder was dismissed.", e);
+            }
+        }
+        else _startOfYearDismissed = true;
+        ShowReminder(null);
+    }
+
+    void ShowReminder(Reminder? reminder)
+    {
+        if (reminder == Reminder.StartOfYear && _startOfYearDismissed) reminder = null;
+        _reminder = reminder;
+        HasReminder = reminder != null;
+        int year = DateTime.Now.Year;
+        (ReminderTitle, ReminderText, ReminderAction) = reminder switch
+        {
+            Reminder.StartOfYear => ("Time for your start-of-year snapshot",
+                $"Your {year} Rewind counts from the first snapshot of the year. Plug in your iPhone and take one this week.", "Take a snapshot"),
+            Reminder.Rewind => ($"Your {year} is ready to rewind", "Your top songs, artists and more, from this year's snapshots.", "Open your Rewind"),
+            _ => ("", "", ""),
+        };
+    }
 
     async Task Load()
     {
@@ -46,16 +99,24 @@ public sealed partial class HomeViewModel(Profile profile, StatusMonitor status,
         IsLoading = true;
         try
         {
-            var (name, snapshots, report) = await Task.Run(() =>
+            var now = DateTime.Now;
+            var (name, snapshots, report, reminder) = await Task.Run(() =>
             {
                 using var store = profile.Open();
                 var all = store.Snapshots();
+                // The banner doesn't care whether a notification was given: it stays until it's done or dismissed.
+                var schedule = ProfileSettings.Schedule(store) with
+                {
+                    RemindedStartOfYear = 0,
+                    RemindedRewind = ProfileSettings.Int(store, ProfileSettings.RewindBannerDismissedKey) ?? 0,
+                };
+                var due = Schedule.DueReminder(now, all, schedule);
                 WrappedReport? r = all.Count == 0 ? null : new WrappedBuilder(store).Build(new WrappedOptions
                 {
                     Year = DateTime.Now.Year,
                     CountSource = ProfileSettings.CountSource(store),
                 });
-                return (ProfileSettings.Name(store), all.Count, r);
+                return (ProfileSettings.Name(store), all.Count, r, due);
             });
             if (load != _loads) return;   // a newer load started meanwhile
 
@@ -63,6 +124,7 @@ public sealed partial class HomeViewModel(Profile profile, StatusMonitor status,
             Greeting = name is null ? $"{part}" : $"{part}, {name}";
             SnapshotCount = snapshots == 1 ? "1 snapshot so far" : $"{snapshots:N0} snapshots so far";
             Show(report);
+            ShowReminder(reminder);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
         {
