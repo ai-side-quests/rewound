@@ -161,7 +161,7 @@ settings stay in the profile's database (SPEC §4).
 | Home | Ctrl+1 | This year so far, the phone/iTunes state, last snapshot, and "Take a snapshot". |
 | Rewind | Ctrl+2 | The year's story pages (WebView2), year arrows, Refresh, Save a copy, Finalize year. |
 | Snapshots | Ctrl+3 | Take a snapshot (job pattern) and the history list. |
-| Library health | Ctrl+4 | "Check my library" (job pattern; read only), then the last check's results: when it ran and what it covered, and a card per kind of problem (damaged MP3s, missing files, songs the iPhone can't play, purchases not downloaded, missing details) with a count pill, what to do, and the songs (first 8, then "Show all"). A file that exists has "Show in folder". |
+| Library health | Ctrl+4 | "Check my library" (job pattern; read only), then the last check's results: when it ran and what it covered, and a card per kind of problem (damaged MP3s, missing files, songs the iPhone can't play, purchases not downloaded, missing details) with a count pill, what to do, and the songs (first 8, then "Show all"). A file that exists has "Show in folder". The damaged MP3s card has "Repair these files…": a dry run of each repair (rows in Results), a confirm dialog, then the repair. |
 | Settings | Ctrl+5 | See above. |
 | Changelog | Ctrl+6 | Releases newest first: a version pill, a "Current" pill with a green dot, the date, a title and bullet points. |
 | About | Ctrl+7 | Big icon, name, version pill, tagline, description, credit; "This copy" details with **Copy details**, and links to open the data and log folders. |

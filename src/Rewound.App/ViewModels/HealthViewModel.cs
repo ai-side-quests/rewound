@@ -42,6 +42,10 @@ public sealed partial class HealthGroup : ObservableObject
     public string CountText => $"{_all.Count:N0} song{(_all.Count == 1 ? "" : "s")}";
     public ObservableCollection<HealthItem> Shown { get; } = [];
     public bool HasMore => Shown.Count < _all.Count;
+    /// <summary>A fix for the whole group (damaged MP3s: Repair), or null.</summary>
+    public IRelayCommand? Action { get; init; }
+    public string ActionText { get; init; } = "";
+    public bool HasAction => Action != null;
     public string MoreText => $"Show all {_all.Count:N0}";
 
     [RelayCommand]
@@ -67,7 +71,8 @@ public static class HealthText
     {
         HealthIssueKind.DamagedMp3 =>
             "These files have junk between their tags and the music, so your iPhone may skip them or call them damaged. " +
-            "The junk can be cut out without re-encoding; Rewound will offer that repair, with a backup, in a coming update.",
+            "Repair cuts the junk out without re-encoding and replaces each file where it is, so iTunes keeps its plays and " +
+            "playlists. Each original is kept next to it as a .bak.",
         HealthIssueKind.MissingFile =>
             "iTunes shows these with a \"!\" because their files moved or were deleted. Find the file and choose Locate in " +
             "iTunes, or delete the entry if you no longer have it.",
@@ -97,16 +102,18 @@ public sealed partial class HealthViewModel : JobViewModel
     ];
 
     readonly Profile _profile;
+    bool _repairing;
 
     public HealthViewModel(Profile profile, Dialogs dialogs) : base(dialogs)
     {
         _profile = profile;
         Finished += (_, _) => Load();
+        PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IsRunning)) RepairCommand.NotifyCanExecuteChanged(); };
     }
 
     public override string Title => "Library health";
     public override string RunText => "Check my library";
-    public override string BusyText => "Checking your library";
+    public override string BusyText => _repairing ? "Repairing MP3s" : "Checking your library";
 
     public ObservableCollection<HealthGroup> Groups { get; } = [];
     [ObservableProperty] public partial bool HasReport { get; set; }
@@ -123,7 +130,10 @@ public sealed partial class HealthViewModel : JobViewModel
         HasReport = report != null;
         if (report is null) return;
         foreach (var kind in Order)
-            if (report.Count(kind) > 0) Groups.Add(new HealthGroup(kind, report.Of(kind)));
+            if (report.Count(kind) > 0)
+                Groups.Add(kind == HealthIssueKind.DamagedMp3
+                    ? new HealthGroup(kind, report.Of(kind)) { Action = RepairCommand, ActionText = "Repair these files…" }
+                    : new HealthGroup(kind, report.Of(kind)));
         IsHealthy = Groups.Count == 0;
         CheckedText = $"Last checked {report.ScannedAt.LocalDateTime:MM/dd/yyyy} at {report.ScannedAt.LocalDateTime:h:mm tt}";
         var parts = new List<string>();
@@ -132,8 +142,20 @@ public sealed partial class HealthViewModel : JobViewModel
         CoverageText = parts.Count > 0 ? $"Checked {string.Join(" and ", parts)}." : "";
     }
 
+    /// <summary>Repair the damaged MP3s: a dry run of every file, then, if you agree, the real thing.</summary>
+    [RelayCommand(CanExecute = nameof(CanRepair))]
+    async Task Repair()
+    {
+        _repairing = true;
+        try { await Run(); }
+        finally { _repairing = false; }
+    }
+
+    bool CanRepair() => !IsRunning;
+
     protected override async Task<string> Execute(CancellationToken cancel)
     {
+        if (_repairing) return await RepairMp3s(cancel);
         SetSteps(3);
         var reporter = Reporter();
         var report = await Sta.Run(() => HealthRunner.Run(_profile.DataFolder, reporter, cancel));
@@ -145,4 +167,65 @@ public sealed partial class HealthViewModel : JobViewModel
             ? "Your library looks healthy. Nothing was changed."
             : $"{songs:N0} song{(songs == 1 ? " needs" : "s need")} attention; see below. Nothing was changed.";
     }
+
+    async Task<string> RepairMp3s(CancellationToken cancel)
+    {
+        var report = HealthReport.Load(_profile.DataFolder) ?? throw new InvalidOperationException("Check your library first.");
+        var damaged = report.Of(HealthIssueKind.DamagedMp3).Where(i => i.Path != null).ToList();
+        if (damaged.Count == 0) throw new InvalidOperationException("The last check found no damaged MP3s.");
+        SetSteps(2);
+
+        Step("Trying each repair (dry run)");
+        var ready = new List<HealthIssue>();
+        foreach (var i in damaged)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var r = await Task.Run(() => Mp3Repair.Repair(i.Path!, apply: false), cancel);
+            if (r.Ok)
+            {
+                ready.Add(i);
+                Log("Dry run", $"{Name(i)}: would cut {r.JunkBytes:N0} bytes; the repaired copy checked out.", "Ready");
+            }
+            else Log("Dry run", $"{Name(i)}: {r.Error}", "Skipped", "warn");
+            StepProgress(ready.Count, damaged.Count);
+        }
+        if (ready.Count == 0) throw new InvalidOperationException("None of the files can be repaired right now; see the Results below.");
+
+        string files = ready.Count == 1 ? "1 MP3" : $"{ready.Count} MP3s";
+        if (!await Dialogs.Ask($"Repair {files}?",
+                $"The dry run checked a repaired copy of each. Repairing cuts the junk out of {(ready.Count == 1 ? "the file" : "each file")} " +
+                "and replaces it where it is, so iTunes keeps the song's plays and playlists. Nothing is re-encoded, and each " +
+                "original is kept next to it as a .bak.",
+                "Repair", "Not now"))
+        {
+            SummaryText = "Nothing was changed.";
+            return "Dry run only: nothing was changed.";
+        }
+
+        Step("Repairing");
+        var repaired = new List<string>();
+        int done = 0;
+        foreach (var i in ready)
+        {
+            var r = await Task.Run(() => Mp3Repair.Repair(i.Path!, apply: true));
+            if (r.Ok)
+            {
+                repaired.Add(r.Path);
+                Log("Repair", $"{Name(i)}: cut {r.JunkBytes:N0} bytes. Original kept as {Path.GetFileName(r.BackupPath)}.");
+            }
+            else Log("Repair", $"{Name(i)}: {r.Error}", "Skipped", "warn");
+            StepProgress(++done, ready.Count);
+        }
+        if (repaired.Count > 0)
+        {
+            report.Without(HealthIssueKind.DamagedMp3, repaired).Save(_profile.DataFolder);
+            Core.Diagnostics.AppLog.Info($"Repaired {repaired.Count} MP3s; {damaged.Count - repaired.Count} skipped.");
+        }
+        SummaryText = "If a repaired song doesn't play right, delete it and rename its .bak back to .mp3.";
+        return repaired.Count == damaged.Count
+            ? $"Repaired {(repaired.Count == 1 ? "1 MP3" : $"all {repaired.Count} MP3s")}. Sync your iPhone to send it the fixed {(repaired.Count == 1 ? "file" : "files")}."
+            : $"Repaired {repaired.Count} of {damaged.Count} MP3s; see the Results for the rest.";
+    }
+
+    static string Name(HealthIssue i) => $"{(i.Artist.Length > 0 ? i.Artist : "No artist")} – {i.Title}";
 }

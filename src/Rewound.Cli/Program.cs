@@ -39,6 +39,8 @@ public static class Program
           finalize --year N           Save this year's Rewind as the one next year compares with
           health [--all]              Check the library: missing files, cloud-only purchases, damaged MP3s,
                                       songs the phone can't play, missing details (changes nothing)
+          repair-mp3 [--apply]        Cut the junk out of the damaged MP3s the last health check found. Without
+                                      --apply it's a dry run; with it, each original is kept as a .bak
           exclude list | add <artist|track|playlist> <value> | remove <kind> <value>
           profile [--name <name>] [--count-source max|phone|itunes]
           diagnose [--out <zip>]      Diagnostic file: database layout and log, no personal data
@@ -71,6 +73,7 @@ public static class Program
                 "wrapped" => Wrapped(store, args),
                 "finalize" => Finalize(store, args),
                 "health" => Health(store, args),
+                "repair-mp3" => RepairMp3(store, args),
                 "exclude" => Exclude(store, args),
                 "profile" => Profile(store, args),
                 "diagnose" => Diagnose(store, args),
@@ -186,6 +189,40 @@ public static class Program
         Console.WriteLine();
         Console.WriteLine($"Nothing was changed. Saved to {Path.Combine(store.DataFolder, HealthReport.FileName)}.");
         return 0;
+    }
+
+    static int RepairMp3(RewoundStore store, Args args)
+    {
+        bool apply = args.Flag("--apply");
+        var report = HealthReport.Load(store.DataFolder);
+        if (report is null) return Fail("Run \"rewound health\" first: repairs work from its list.");
+        var damaged = report.Of(HealthIssueKind.DamagedMp3).Where(i => i.Path != null).ToList();
+        if (damaged.Count == 0) { Console.WriteLine("The last health check found no damaged MP3s."); return 0; }
+
+        Console.WriteLine(apply ? "Repairing damaged MP3s (each original is kept as a .bak)..." : "Dry run: nothing will be changed.");
+        var repaired = new List<string>();
+        int failed = 0;
+        foreach (var i in damaged)
+        {
+            var r = Mp3Repair.Repair(i.Path!, apply);
+            Console.WriteLine($"  {(i.Artist.Length > 0 ? i.Artist : "(no artist)")} - {i.Title}");
+            Console.WriteLine($"      {r.Path}");
+            if (!r.Ok) { failed++; Console.WriteLine($"      Skipped: {r.Error}"); continue; }
+            Console.WriteLine(apply
+                ? $"      Repaired: cut {r.JunkBytes:N0} bytes ({r.OldSize:N0} to {r.NewSize:N0}). Original: {r.BackupPath}"
+                : $"      Would cut {r.JunkBytes:N0} bytes ({r.OldSize:N0} to {r.NewSize:N0}). The repaired copy was checked and deleted.");
+            if (apply) repaired.Add(r.Path);
+        }
+        if (repaired.Count > 0)
+        {
+            report.Without(HealthIssueKind.DamagedMp3, repaired).Save(store.DataFolder);
+            AppLog.Info($"Repaired {repaired.Count} MP3s; {failed} skipped.");
+        }
+        Console.WriteLine();
+        Console.WriteLine(apply
+            ? $"{repaired.Count} repaired, {failed} skipped. If a song doesn't play right, delete it and rename its .bak back."
+            : $"{damaged.Count - failed} can be repaired, {failed} can't. Run with --apply to repair them.");
+        return failed > 0 ? 1 : 0;
     }
 
     static string HealthTitle(HealthIssueKind kind) => kind switch
@@ -367,7 +404,7 @@ public static class Program
     {
         readonly List<string> _words = [];
         readonly Dictionary<string, string?> _options = new(StringComparer.OrdinalIgnoreCase);
-        static readonly HashSet<string> Flags = ["--phone-only", "--itunes-only", "--dry-run", "--save", "--new-phone", "--all"];
+        static readonly HashSet<string> Flags = ["--phone-only", "--itunes-only", "--dry-run", "--save", "--new-phone", "--all", "--apply"];
         int _next;
 
         public Args(string[] argv)

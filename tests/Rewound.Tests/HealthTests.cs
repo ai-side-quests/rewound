@@ -195,6 +195,84 @@ public class HealthTests
     }
 
     [Fact]
+    public void Repair_dry_run_checks_the_copy_and_changes_nothing()
+    {
+        using var tmp = new TempFolder();
+        var original = Concat(Id3(500), Junk(Mpeg2Header, 3000), Stream(), "TAG"u8.ToArray());
+        File.WriteAllBytes(tmp.Sub("a.mp3"), original);
+
+        var r = Mp3Repair.Repair(tmp.Sub("a.mp3"), apply: false);
+
+        Assert.True(r.Ok, r.Error);
+        Assert.False(r.Applied);
+        Assert.Equal(3000, r.JunkBytes);
+        Assert.Equal(original.Length - 3000, r.NewSize);
+        Assert.Equal(original, File.ReadAllBytes(tmp.Sub("a.mp3")));
+        Assert.Equal(["a.mp3"], Directory.GetFiles(tmp.Path).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Repair_cuts_the_junk_keeps_the_tag_and_audio_and_backs_up()
+    {
+        using var tmp = new TempFolder();
+        byte[] tag = Id3(500, padding: 100), audio = Concat(Stream(), "TAG"u8.ToArray());
+        var original = Concat(tag, Junk(Mpeg2Header, 3000), audio);
+        string path = tmp.Sub("a.mp3");
+        File.WriteAllBytes(path, original);
+        File.WriteAllBytes(path + ".bak", [9]);                  // an older backup is never overwritten
+
+        var r = Mp3Repair.Repair(path, apply: true);
+
+        Assert.True(r.Ok, r.Error);
+        Assert.True(r.Applied);
+        Assert.Equal(Concat(tag, audio), File.ReadAllBytes(path));
+        Assert.Equal(path + ".2.bak", r.BackupPath);
+        Assert.Equal(original, File.ReadAllBytes(r.BackupPath!));
+        Assert.Equal([9], File.ReadAllBytes(path + ".bak"));
+        Assert.False(File.Exists(path + Mp3Repair.TempSuffix));
+        Assert.False(Mp3Inspector.Inspect(path).IsDamaged);
+
+        var again = Mp3Repair.Repair(path, apply: true);          // already repaired: left alone
+        Assert.False(again.Ok);
+        Assert.False(File.Exists(path + ".3.bak"));
+    }
+
+    [Fact]
+    public void Repair_leaves_clean_missing_and_locked_files_alone()
+    {
+        using var tmp = new TempFolder();
+        File.WriteAllBytes(tmp.Sub("clean.mp3"), Concat(Id3(100), Stream()));
+        Assert.False(Mp3Repair.Repair(tmp.Sub("clean.mp3"), apply: true).Ok);
+        Assert.False(Mp3Repair.Repair(tmp.Sub("gone.mp3"), apply: true).Ok);
+
+        var original = Concat(Id3(100), Junk(Mpeg2Header, 2000), Stream());
+        File.WriteAllBytes(tmp.Sub("busy.mp3"), original);
+        using (new FileStream(tmp.Sub("busy.mp3"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var r = Mp3Repair.Repair(tmp.Sub("busy.mp3"), apply: true);
+            Assert.False(r.Ok);
+        }
+        Assert.Equal(original, File.ReadAllBytes(tmp.Sub("busy.mp3")));
+        Assert.Equal(["busy.mp3", "clean.mp3"], Directory.GetFiles(tmp.Path).Select(Path.GetFileName).Order());
+    }
+
+    [Fact]
+    public void A_repaired_file_leaves_the_report()
+    {
+        var report = new HealthReport
+        {
+            Issues =
+            [
+                new HealthIssue { Kind = HealthIssueKind.DamagedMp3, Title = "A", Path = @"D:\a.mp3" },
+                new HealthIssue { Kind = HealthIssueKind.DamagedMp3, Title = "B", Path = @"D:\b.mp3" },
+                new HealthIssue { Kind = HealthIssueKind.MissingDetails, Title = "A", Path = @"D:\a.mp3" },
+            ],
+        };
+        var after = report.Without(HealthIssueKind.DamagedMp3, [@"d:\A.mp3"]);
+        Assert.Equal(["B", "A"], after.Issues.Select(i => i.Title));
+    }
+
+    [Fact]
     public void Latest_pull_is_the_newest_folder_with_a_database()
     {
         using var tmp = new TempFolder();

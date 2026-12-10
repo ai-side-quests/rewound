@@ -56,6 +56,8 @@
                                         <TextBlock Style="{StaticResource CardTitle}" Text="{Binding Title}" Margin="0" VerticalAlignment="Center"/>
                                     </DockPanel>
                                     <TextBlock Style="{StaticResource Hint}" Text="{Binding Advice}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    <Button Style="{StaticResource SecondaryButton}" Content="{Binding ActionText}" Command="{Binding Action}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,10" Visibility="{Binding HasAction, Converter={StaticResource Visible}}"/>
                                     <ItemsControl ItemsSource="{Binding Shown}" Focusable="False">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>

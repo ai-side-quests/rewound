@@ -60,6 +60,13 @@ public sealed record HealthReport
     public int Count(HealthIssueKind kind) => Issues.Count(i => i.Kind == kind);
     public IEnumerable<HealthIssue> Of(HealthIssueKind kind) => Issues.Where(i => i.Kind == kind);
 
+    /// <summary>The report without the given files' issues of one kind (after they were repaired).</summary>
+    public HealthReport Without(HealthIssueKind kind, IEnumerable<string> paths)
+    {
+        var gone = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return this with { Issues = Issues.Where(i => i.Kind != kind || i.Path is null || !gone.Contains(i.Path)).ToList() };
+    }
+
     public void Save(string dataFolder)
     {
         Directory.CreateDirectory(dataFolder);
