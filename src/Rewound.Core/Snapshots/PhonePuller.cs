@@ -22,6 +22,21 @@ public static class PhonePuller
         return new PulledDatabase(folder, pulledAt, device.Udid, phone.Name, phone.IosVersion, files.Sum(f => f.Length));
     }
 
+    /// <summary>The newest saved pull that has a music database, with when it was taken; null if there's none.</summary>
+    public static (string Folder, DateTimeOffset PulledAt)? Latest(string dataFolder)
+    {
+        var pulls = new DirectoryInfo(Path.Combine(dataFolder, "pulls"));
+        if (!pulls.Exists) return null;
+        foreach (var d in pulls.GetDirectories().OrderByDescending(d => d.Name))
+        {
+            if (!File.Exists(Path.Combine(d.FullName, "MediaLibrary.sqlitedb"))) continue;
+            var at = DateTime.TryParseExact(d.Name, "yyyy-MM-dd_HHmmss", System.Globalization.CultureInfo.InvariantCulture,
+                                            System.Globalization.DateTimeStyles.AssumeLocal, out var t) ? t : d.CreationTime;
+            return (d.FullName, new DateTimeOffset(at));
+        }
+        return null;
+    }
+
     static void Prune(string dataFolder)
     {
         var pulls = new DirectoryInfo(Path.Combine(dataFolder, "pulls"));

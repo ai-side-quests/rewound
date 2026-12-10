@@ -30,6 +30,12 @@ public sealed record LibraryTrack
 
     /// <summary>True when there's a playable local file (iTunes: a file location; phone: a downloaded asset).</summary>
     public bool? HasLocalFile { get; init; }
+
+    /// <summary>iTunes: the song's file on this PC, as iTunes records it (it may no longer exist).</summary>
+    public string? Location { get; init; }
+
+    /// <summary>iTunes: a purchase that lives only in the cloud (not downloaded). Null when the source can't tell.</summary>
+    public bool? IsCloudOnly { get; init; }
 }
 
 /// <summary>A user playlist (not smart, not system, not a folder). Track IDs are the source's own IDs.</summary>

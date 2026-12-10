@@ -78,7 +78,7 @@ public partial class RewindView : UserControl
         var s = core.Settings;
         s.AreDefaultContextMenusEnabled = false;
         s.AreDevToolsEnabled = System.Diagnostics.Debugger.IsAttached;
-        s.AreBrowserAcceleratorKeysEnabled = false;   // Ctrl+1–6, Ctrl+T and the rest go to the window
+        s.AreBrowserAcceleratorKeysEnabled = false;   // Ctrl+1–7, Ctrl+T and the rest go to the window
         s.IsStatusBarEnabled = false;
         s.IsZoomControlEnabled = false;
         s.IsPinchZoomEnabled = false;

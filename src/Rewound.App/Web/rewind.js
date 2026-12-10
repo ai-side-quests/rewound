@@ -459,8 +459,8 @@
   $('prev').addEventListener('click', () => show(index - 1));
   $('next').addEventListener('click', () => show(index + 1));
   document.addEventListener('keydown', e => {
-    // The window's page shortcuts (Ctrl+1 to Ctrl+6) work from in here too.
-    if (e.ctrlKey && !e.altKey && !e.shiftKey && /^[1-6]$/.test(e.key) && host) {
+    // The window's page shortcuts (Ctrl+1 to Ctrl+7) work from in here too.
+    if (e.ctrlKey && !e.altKey && !e.shiftKey && /^[1-7]$/.test(e.key) && host) {
       e.preventDefault();
       host.postMessage({ type: 'shortcut', key: e.key });
       return;

@@ -95,7 +95,7 @@ public partial class App : Application
         window.HiddenToTray += (_, _) => HiddenToTray();
         main.TrayModeChanged += (_, on) => { if (on) AddTray(); else RemoveTray(); };
         main.Status.PropertyChanged += (_, x) => { if (x.PropertyName == nameof(StatusMonitor.LastSnapshotText)) UpdateTip(); };
-        main.Snapshots.PropertyChanged += (_, x) => { if (x.PropertyName == nameof(JobViewModel.IsRunning)) UpdateTip(); };
+        main.PropertyChanged += (_, x) => { if (x.PropertyName == nameof(MainViewModel.IsBusy)) UpdateTip(); };
 
         if (settings.Current.TrayMode)
         {
@@ -149,7 +149,7 @@ public partial class App : Application
         return
         [
             new("Open Rewound", () => ShowWindow(), IsDefault: true),
-            new(main.IsBusy ? "Taking a snapshot…" : "Take a snapshot now", () => { ShowWindow(); main.TakeSnapshot(); }, Enabled: !main.IsBusy),
+            new(main.Snapshots.IsRunning ? "Taking a snapshot…" : "Take a snapshot now", () => { ShowWindow(); main.TakeSnapshot(); }, Enabled: !main.Snapshots.IsRunning),
             new("Your Rewind", () => ShowWindow(Page.Rewind)),
             TrayMenuItem.Separator,
             new("Quit Rewound", Quit),
@@ -157,7 +157,7 @@ public partial class App : Application
     }
 
     string TrayTip() => _main is null ? AppInfo.Name
-        : _main.IsBusy ? $"{AppInfo.Name}: taking a snapshot…"
+        : _main.IsBusy ? $"{AppInfo.Name}: {_main.BusyText.ToLowerInvariant()}"
         : $"{AppInfo.Name}\n{_main.Status.LastSnapshotText}";
 
     void UpdateTip()
@@ -201,7 +201,7 @@ public partial class App : Application
     {
         if (_window is null) return;
         _window.Quitting = true;
-        // A snapshot is running: the window asks first, so it has to be on screen. Otherwise just end (the window
+        // A job is running: the window asks first, so it has to be on screen. Otherwise just end (the window
         // may never have been shown, and closing one that wasn't doesn't end the app).
         if (_main?.IsBusy == true) { ShowWindow(); _window.Close(); }
         else Shutdown();

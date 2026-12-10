@@ -46,6 +46,7 @@ public sealed partial class MainViewModel : ObservableObject
         Status = new StatusMonitor(profile);
 
         Snapshots = new SnapshotsViewModel(profile, Status, Dialogs);
+        Health = new HealthViewModel(profile, Dialogs);
         Automation = new Automation(profile, Status, Snapshots) { Paused = () => IsSetup };
         Settings = new SettingsViewModel(settings, themes, profile, Status, Dialogs) { SetTrayMode = SetTrayMode };
         _pages = new()
@@ -53,6 +54,7 @@ public sealed partial class MainViewModel : ObservableObject
             [Page.Home] = new HomeViewModel(profile, Status, TakeSnapshot, () => Go(Page.Rewind)),
             [Page.Rewind] = new RewindViewModel(profile, themes, Dialogs) { GoTo = page => Go(page) },
             [Page.Snapshots] = Snapshots,
+            [Page.Health] = Health,
             [Page.Settings] = Settings,
             [Page.Changelog] = new ChangelogViewModel(),
             [Page.About] = new AboutViewModel(profile, settings),
@@ -65,18 +67,20 @@ public sealed partial class MainViewModel : ObservableObject
             new(Page.Home, "Home", Glyphs.Home, "Ctrl+1", Go),
             new(Page.Rewind, "Rewind", Glyphs.Rewind, "Ctrl+2", Go),
             new(Page.Snapshots, "Snapshots", Glyphs.Camera, "Ctrl+3", Go),
+            new(Page.Health, "Library health", Glyphs.Health, "Ctrl+4", Go),
         ];
         OtherPages =
         [
-            new(Page.Settings, "Settings", Glyphs.Settings, "Ctrl+4", Go),
-            new(Page.Changelog, "Changelog", Glyphs.List, "Ctrl+5", Go) { HasDot = settings.Current.ChangelogSeen != AppInfo.Version },
-            new(Page.About, "About", Glyphs.Info, "Ctrl+6", Go),
+            new(Page.Settings, "Settings", Glyphs.Settings, "Ctrl+5", Go),
+            new(Page.Changelog, "Changelog", Glyphs.List, "Ctrl+6", Go) { HasDot = settings.Current.ChangelogSeen != AppInfo.Version },
+            new(Page.About, "About", Glyphs.Info, "Ctrl+7", Go),
         ];
 
-        Snapshots.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(JobViewModel.IsRunning)) OnPropertyChanged(nameof(BusyText));
-        };
+        foreach (var job in Jobs)
+            job.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(JobViewModel.IsRunning)) { OnPropertyChanged(nameof(BusyText)); OnPropertyChanged(nameof(IsBusy)); }
+            };
         themes.Changed += (_, _) => { OnPropertyChanged(nameof(ThemeGlyph)); OnPropertyChanged(nameof(ThemeToolTip)); OnPropertyChanged(nameof(LightsOn)); };
         Settings.SettingsChanged += (_, _) => OnPropertyChanged(nameof(LightsOn));
     }
@@ -85,6 +89,8 @@ public sealed partial class MainViewModel : ObservableObject
     public Dialogs Dialogs { get; }
     public StatusMonitor Status { get; }
     public SnapshotsViewModel Snapshots { get; }
+    public HealthViewModel Health { get; }
+    IEnumerable<JobViewModel> Jobs => [Snapshots, Health];
     public Automation Automation { get; }
     public SettingsViewModel Settings { get; }
     public IReadOnlyList<NavItem> MainPages { get; }
@@ -131,8 +137,8 @@ public sealed partial class MainViewModel : ObservableObject
     }
     [ObservableProperty] public partial bool IsThemeMenuOpen { get; set; }
 
-    public string BusyText => Snapshots.IsRunning ? $"{Snapshots.BusyText}…" : "";
-    public bool IsBusy => Snapshots.IsRunning;
+    public string BusyText => Jobs.FirstOrDefault(j => j.IsRunning) is { } job ? $"{job.BusyText}…" : "";
+    public bool IsBusy => Jobs.Any(j => j.IsRunning);
 
     /// <summary>The Laser Show lights move: that theme is on screen, animations are on, and Windows allows them.</summary>
     public bool LightsOn => _themes.Showing.IsAnimated && _settings.Current.ThemeAnimations && SystemParameters.ClientAreaAnimation;
@@ -196,9 +202,11 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task<bool> CanClose()
     {
         if (!IsBusy) return true;
-        if (!await Dialogs.Ask("A snapshot is running", "Stop it and close Rewound? Nothing from this snapshot will be saved.", "Stop and close", "Keep going", danger: true))
-            return false;
-        await Snapshots.StopAndWait();
+        bool ok = Snapshots.IsRunning
+            ? await Dialogs.Ask("A snapshot is running", "Stop it and close Rewound? Nothing from this snapshot will be saved.", "Stop and close", "Keep going", danger: true)
+            : await Dialogs.Ask("Your library is being checked", "Stop the check and close Rewound?", "Stop and close", "Keep going");
+        if (!ok) return false;
+        foreach (var job in Jobs) await job.StopAndWait();
         return true;
     }
 

@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Rewound.App.Services;
 using Rewound.Core.Diagnostics;
+using Rewound.Core.Snapshots;
 
 namespace Rewound.App.ViewModels;
 
@@ -152,6 +153,18 @@ public abstract partial class JobViewModel : PageViewModel
 
     protected void Log(string action, string details, string result = "Done", string tone = "good") =>
         OnUi(() => Rows.Add(new JobRow(DateTime.Now, action, details, result, tone)));
+
+    /// <summary>Turns a runner's messages into progress and Results rows.</summary>
+    protected ISnapshotReporter Reporter() => new JobReporter(this);
+
+    sealed class JobReporter(JobViewModel page) : ISnapshotReporter
+    {
+        string _step = "";
+        public void Step(string name) { _step = name; page.Step(name); }
+        public void Progress(int done, int total) => page.StepProgress(done, total);
+        public void Info(string message) => page.Log(_step, message);
+        public void Warn(string message) => page.Log(_step, message, "Note", "warn");
+    }
 
     static void OnUi(Action a)
     {

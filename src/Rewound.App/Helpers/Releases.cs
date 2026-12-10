@@ -7,6 +7,12 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.4.0", new DateOnly(2026, 12, 9), "Library health",
+        [
+            "A new Library health page (Ctrl+4) checks your iTunes library, its music files and your iPhone's last copy. It finds damaged MP3s (junk before the music that makes players skip them), missing files, songs your iPhone has no file for, purchases that aren't downloaded, and songs missing an artist or genre, and says what to do about each.",
+            "Checking only reads: nothing in iTunes, on your iPhone or in your files is changed. The last check's results stay on the page.",
+            "Settings, Changelog and About moved to Ctrl+5, Ctrl+6 and Ctrl+7.",
+        ]),
         new("0.3.0", new DateOnly(2026, 12, 7), "Tray mode",
         [
             "Rewound can wait in the notification area, starting with Windows: turn it on in Settings or at the end of setup. Closing the window leaves it there; right-click its icon to quit.",

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Rewound.Core.Counting;
 using Rewound.Core.Diagnostics;
+using Rewound.Core.Health;
 using Rewound.Core.Library;
 using Rewound.Core.Migration;
 using Rewound.Core.Snapshots;
@@ -36,6 +37,8 @@ public static class Program
           wrapped [--year N] [--end <snapshot id>] [--out <file>] [--save]
                                       Build the year's Rewind as JSON
           finalize --year N           Save this year's Rewind as the one next year compares with
+          health [--all]              Check the library: missing files, cloud-only purchases, damaged MP3s,
+                                      songs the phone can't play, missing details (changes nothing)
           exclude list | add <artist|track|playlist> <value> | remove <kind> <value>
           profile [--name <name>] [--count-source max|phone|itunes]
           diagnose [--out <zip>]      Diagnostic file: database layout and log, no personal data
@@ -67,6 +70,7 @@ public static class Program
                 "migrate" => Migrate(store, args),
                 "wrapped" => Wrapped(store, args),
                 "finalize" => Finalize(store, args),
+                "health" => Health(store, args),
                 "exclude" => Exclude(store, args),
                 "profile" => Profile(store, args),
                 "diagnose" => Diagnose(store, args),
@@ -155,6 +159,43 @@ public static class Program
         public void Info(string message) => Console.WriteLine($"  {message}");
         public void Warn(string message) => Console.WriteLine($"  Note: {message}");
     }
+
+    // ------------------------------------------------------------------ health
+
+    static int Health(RewoundStore store, Args args)
+    {
+        var report = HealthRunner.Run(store.DataFolder, new ConsoleReporter());
+        int limit = args.Flag("--all") ? int.MaxValue : 10;
+        Console.WriteLine();
+        Console.WriteLine($"Checked {report.ITunesSongs:N0} iTunes songs ({report.Mp3sChecked:N0} MP3 files opened) and {report.PhoneSongs:N0} on the phone.");
+        if (report.Issues.Count == 0) { Console.WriteLine("Everything looks healthy."); return 0; }
+        foreach (var kind in Enum.GetValues<HealthIssueKind>())
+        {
+            var list = report.Of(kind).ToList();
+            if (list.Count == 0) continue;
+            Console.WriteLine();
+            Console.WriteLine($"{HealthTitle(kind)}: {list.Count:N0}");
+            foreach (var i in list.Take(limit))
+            {
+                Console.WriteLine($"  {(i.Artist.Length > 0 ? i.Artist : "(no artist)")} - {i.Title}{(i.Plays > 0 ? $" ({i.Plays:N0} plays)" : "")}");
+                Console.WriteLine($"      {i.Detail}");
+                if (i.Path != null) Console.WriteLine($"      {i.Path}");
+            }
+            if (list.Count > limit) Console.WriteLine($"  ...and {list.Count - limit:N0} more (--all lists them).");
+        }
+        Console.WriteLine();
+        Console.WriteLine($"Nothing was changed. Saved to {Path.Combine(store.DataFolder, HealthReport.FileName)}.");
+        return 0;
+    }
+
+    static string HealthTitle(HealthIssueKind kind) => kind switch
+    {
+        HealthIssueKind.MissingFile => "Missing files",
+        HealthIssueKind.CloudOnly => "Purchases not downloaded",
+        HealthIssueKind.DamagedMp3 => "Damaged MP3s",
+        HealthIssueKind.PhoneCantPlay => "Songs the phone can't play",
+        _ => "Missing details",
+    };
 
     // ------------------------------------------------------------------ migrate
 
@@ -326,7 +367,7 @@ public static class Program
     {
         readonly List<string> _words = [];
         readonly Dictionary<string, string?> _options = new(StringComparer.OrdinalIgnoreCase);
-        static readonly HashSet<string> Flags = ["--phone-only", "--itunes-only", "--dry-run", "--save", "--new-phone"];
+        static readonly HashSet<string> Flags = ["--phone-only", "--itunes-only", "--dry-run", "--save", "--new-phone", "--all"];
         int _next;
 
         public Args(string[] argv)

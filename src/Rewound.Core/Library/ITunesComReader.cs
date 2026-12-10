@@ -122,6 +122,7 @@ public static class ITunesComReader
             LastPlayed = Value(t, "PlayedDate") is DateTime pd ? AppleTime.FromCom(pd) : null,
             DateAdded = Value(t, "DateAdded") is DateTime da ? AppleTime.FromCom(da) : null,
             HasLocalFile = location.Length > 0,
+            Location = location.Length > 0 ? location : null,
         };
     }
 

@@ -71,7 +71,7 @@ public sealed partial class RewindViewModel : PageViewModel
     /// <summary>The story pages of the report on screen, in order (the page reports them; for screenshots).</summary>
     public IReadOnlyList<string> PageIds { get; set; } = [];
 
-    /// <summary>Goes to another page of the window (Ctrl+1 to Ctrl+6 pressed inside the story pages).</summary>
+    /// <summary>Goes to another page of the window (Ctrl+1 to Ctrl+7 pressed inside the story pages).</summary>
     public Action<Page>? GoTo { get; set; }
 
     public string ThemeMessage(bool motion) => JsonSerializer.Serialize(_themes.WebTheme(motion));
@@ -164,7 +164,7 @@ public sealed partial class RewindViewModel : PageViewModel
                     PageId = m.GetProperty("id").GetString();
                     break;
                 case "shortcut":
-                    if (int.TryParse(m.GetProperty("key").GetString(), out int n) && n is >= 1 and <= 6) GoTo?.Invoke((Page)(n - 1));
+                    if (int.TryParse(m.GetProperty("key").GetString(), out int n) && n is >= 1 and <= 7) GoTo?.Invoke((Page)(n - 1));
                     break;
                 case "pages":
                     PageIds = [.. m.GetProperty("ids").EnumerateArray().Select(x => x.GetString() ?? "")];

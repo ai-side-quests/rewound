@@ -63,6 +63,8 @@ public static class ITunesXmlReader
                 LastPlayed = Date(d, "Play Date UTC"),
                 DateAdded = Date(d, "Date Added"),
                 HasLocalFile = Str(d, "Location").StartsWith("file:", StringComparison.OrdinalIgnoreCase),
+                Location = FilePath(Str(d, "Location")),
+                IsCloudOnly = Str(d, "Track Type") == "Remote",
             });
         }
 
@@ -122,6 +124,23 @@ public static class ITunesXmlReader
                 Thread.Sleep(1500);
             }
         }
+    }
+
+    /// <summary>
+    /// A Location URL as a Windows path: file://localhost/D:/Music/a%20b.mp3 is D:\Music\a b.mp3, and
+    /// file:///D:/Music/x.mp3 is D:\Music\x.mp3, and file://server/share/x.mp3 is \\server\share\x.mp3.
+    /// Null for anything that isn't a file URL.
+    /// </summary>
+    public static string? FilePath(string location)
+    {
+        const string Scheme = "file://", Local = "localhost/";
+        if (!location.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase)) return null;
+        string rest = location[Scheme.Length..];
+        if (rest.StartsWith(Local, StringComparison.OrdinalIgnoreCase)) rest = rest[Local.Length..];
+        rest = Uri.UnescapeDataString(rest).Replace('/', '\\');
+        if (rest.Length > 2 && rest[0] == '\\' && rest[2] == ':') rest = rest[1..];   // file:///D:/...
+        if (rest.Length == 0) return null;
+        return rest.Length > 1 && rest[1] == ':' ? rest : @"\\" + rest;
     }
 
     static string Str(Dictionary<string, object> d, string k) => (d.GetValueOrDefault(k) as string ?? "").Trim();

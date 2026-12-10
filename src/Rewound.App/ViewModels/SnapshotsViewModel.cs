@@ -120,7 +120,7 @@ public sealed partial class SnapshotsViewModel : JobViewModel
             Log("Automatic", _automaticKind == SnapshotKinds.StartOfYear
                 ? "Your iPhone connected: taking this year's start-of-year snapshot."
                 : "Your iPhone connected: taking today's snapshot.", "Started", "info");
-        var reporter = new Reporter(this);
+        var reporter = Reporter();
         var run = await Sta.Run(() =>
         {
             using var store = _profile.Open();
@@ -132,15 +132,5 @@ public sealed partial class SnapshotsViewModel : JobViewModel
         return run.Phone != null && run.ITunes != null
             ? $"Snapshot saved from your iPhone and iTunes: {saved.Tracks:N0} songs."
             : $"Snapshot saved from {(run.Phone != null ? "your iPhone" : "iTunes")}: {saved.Tracks:N0} songs.";
-    }
-
-    /// <summary>Turns the runner's messages into progress and Results rows.</summary>
-    sealed class Reporter(SnapshotsViewModel page) : ISnapshotReporter
-    {
-        string _step = "";
-        public void Step(string name) { _step = name; page.Step(name); }
-        public void Progress(int done, int total) => page.StepProgress(done, total);
-        public void Info(string message) => page.Log(_step, message);
-        public void Warn(string message) => page.Log(_step, message, "Note", "warn");
     }
 }

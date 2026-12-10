@@ -71,7 +71,7 @@ Text renders with display formatting and layout rounding on, so it stays crisp.
 - **Table:** header row on the alt surface with rounded top corners; rows with a bottom border and hover fill;
   a result pill at the end of each row (green, amber, red, or gray for neutral).
 
-## Jobs (snapshot, later sync and health)
+## Jobs (snapshot, library health, later sync)
 
 A page that runs a job is laid out as: title and caption → cards with the choices → Run (Primary) and Cancel
 (Secondary, only while running) → a progress card (label, percent, bar, sub-label, elapsed time) → result banners →
@@ -161,9 +161,10 @@ settings stay in the profile's database (SPEC §4).
 | Home | Ctrl+1 | This year so far, the phone/iTunes state, last snapshot, and "Take a snapshot". |
 | Rewind | Ctrl+2 | The year's story pages (WebView2), year arrows, Refresh, Save a copy, Finalize year. |
 | Snapshots | Ctrl+3 | Take a snapshot (job pattern) and the history list. |
-| Settings | Ctrl+4 | See above. |
-| Changelog | Ctrl+5 | Releases newest first: a version pill, a "Current" pill with a green dot, the date, a title and bullet points. |
-| About | Ctrl+6 | Big icon, name, version pill, tagline, description, credit; "This copy" details with **Copy details**, and links to open the data and log folders. |
+| Library health | Ctrl+4 | "Check my library" (job pattern; read only), then the last check's results: when it ran and what it covered, and a card per kind of problem (damaged MP3s, missing files, songs the iPhone can't play, purchases not downloaded, missing details) with a count pill, what to do, and the songs (first 8, then "Show all"). A file that exists has "Show in folder". |
+| Settings | Ctrl+5 | See above. |
+| Changelog | Ctrl+6 | Releases newest first: a version pill, a "Current" pill with a green dot, the date, a title and bullet points. |
+| About | Ctrl+7 | Big icon, name, version pill, tagline, description, credit; "This copy" details with **Copy details**, and links to open the data and log folders. |
 | Theme | Ctrl+T | The theme button. |
 | Help | F1 | How Rewound works (later). |
 

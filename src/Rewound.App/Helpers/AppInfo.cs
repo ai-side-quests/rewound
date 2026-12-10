@@ -34,6 +34,7 @@ public static class Glyphs
     public const string Home = "";
     public const string Rewind = "";
     public const string Camera = "";
+    public const string Health = "";
     public const string Settings = "";
     public const string List = "";
     public const string Info = "";

@@ -20,6 +20,7 @@
         <DataTemplate DataType="{x:Type vm:HomeViewModel}"><views:HomeView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:RewindViewModel}"><views:RewindView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SnapshotsViewModel}"><views:SnapshotsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HealthViewModel}"><views:HealthView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><views:SettingsView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ChangelogViewModel}"><views:ChangelogView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AboutViewModel}"><views:AboutView/></DataTemplate>
@@ -78,9 +79,10 @@
         <KeyBinding Modifiers="Control" Key="D1" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Home}"/>
         <KeyBinding Modifiers="Control" Key="D2" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Rewind}"/>
         <KeyBinding Modifiers="Control" Key="D3" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Snapshots}"/>
-        <KeyBinding Modifiers="Control" Key="D4" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Settings}"/>
-        <KeyBinding Modifiers="Control" Key="D5" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Changelog}"/>
-        <KeyBinding Modifiers="Control" Key="D6" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.About}"/>
+        <KeyBinding Modifiers="Control" Key="D4" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Health}"/>
+        <KeyBinding Modifiers="Control" Key="D5" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Settings}"/>
+        <KeyBinding Modifiers="Control" Key="D6" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.Changelog}"/>
+        <KeyBinding Modifiers="Control" Key="D7" Command="{Binding GoToCommand}" CommandParameter="{x:Static services:Page.About}"/>
         <KeyBinding Modifiers="Control" Key="T" Command="{Binding ThemeButtonCommand}"/>
     </Window.InputBindings>
 

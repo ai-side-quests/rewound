@@ -27,7 +27,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// After a page change the keyboard must still be in the window, or Ctrl+1–6 and Ctrl+T stop working. Leaving
+    /// After a page change the keyboard must still be in the window, or Ctrl+1–7 and Ctrl+T stop working. Leaving
     /// Rewind removes its web view, which may have had the focus; the window takes it back.
     /// </summary>
     void KeepKeyboard()
