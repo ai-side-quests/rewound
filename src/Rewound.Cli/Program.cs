@@ -222,6 +222,10 @@ public static class Program
         Console.WriteLine(apply
             ? $"{repaired.Count} repaired, {failed} skipped. If a song doesn't play right, delete it and rename its .bak back."
             : $"{damaged.Count - failed} can be repaired, {failed} can't. Run with --apply to repair them.");
+        if (apply && repaired.Count > 0)
+            Console.WriteLine("iTunes won't send the repaired files to your iPhone by itself: on the phone, remove each song's download " +
+                              "(long-press it, Remove > Remove Download), then sync. Until then the phone's old copy still fails, " +
+                              "and each try counts as a play.");
         return failed > 0 ? 1 : 0;
     }
 

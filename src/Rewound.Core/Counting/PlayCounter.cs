@@ -39,6 +39,12 @@ public sealed class TrackCount
     /// <summary>Count increases that weren't listening: the song was last played before the gap began (plays copied onto it).</summary>
     public int CopiedPlays { get; set; }
 
+    /// <summary>
+    /// Count increases too big to be listening: more plays than the song's length fits into the time they had
+    /// (typically a damaged file the phone "finishes" instantly, again and again).
+    /// </summary>
+    public int ImpossiblePlays { get; set; }
+
     /// <summary>The counted total at the last snapshot at or before <paramref name="at"/>; 0 before the song was seen.</summary>
     public int ValueAsOf(IReadOnlyList<SnapshotRow> snapshots, DateTimeOffset at)
     {
@@ -62,33 +68,44 @@ public sealed class TrackCount
 /// A song missing from a snapshot contributes nothing; when it comes back, it's compared with its last count.
 /// A song seen for the first time counts all its plays only if it was added after the previous snapshot; otherwise its
 /// first count is a baseline (it existed, Rewound just hadn't seen it yet).
+/// A rise that can't be listening isn't counted: plays copied onto the song (last played before the gap began), and
+/// more plays than fit end to end between when the count was last seen and when the song was last played.
 /// </summary>
 public static class PlayCounter
 {
     /// <summary>Clock slack when comparing a last-played date with a snapshot time.</summary>
     static readonly TimeSpan CopiedPlaysTolerance = TimeSpan.FromHours(1);
 
+    /// <summary>Clock slack when fitting plays into the time they had.</summary>
+    static readonly TimeSpan PlayTimeTolerance = TimeSpan.FromMinutes(10);
+
+    /// <summary>Songs shorter than this (or of unknown length) aren't checked for impossible plays.</summary>
+    const long MinCheckedDurationMs = 30_000;
+
     public static Dictionary<long, TrackCount> CountAll(
         IReadOnlyList<SnapshotRow> snapshots,
         IReadOnlyList<ObservationRow> observations,
         IReadOnlyDictionary<long, DateTimeOffset?> ownedSince,
-        CountSource mode = CountSource.Max)
+        CountSource mode = CountSource.Max,
+        IReadOnlyDictionary<long, long>? durationsMs = null)
     {
         var ordered = snapshots.OrderBy(s => s.TakenAt).ThenBy(s => s.Id).ToList();
         var result = new Dictionary<long, TrackCount>();
         foreach (var group in observations.GroupBy(o => o.TrackId))
         {
             var bySnapshot = group.ToDictionary(o => o.SnapshotId);
-            result[group.Key] = Count(ordered, group.Key, ownedSince.GetValueOrDefault(group.Key), bySnapshot, mode);
+            result[group.Key] = Count(ordered, group.Key, ownedSince.GetValueOrDefault(group.Key), bySnapshot, mode,
+                durationsMs?.GetValueOrDefault(group.Key) ?? 0);
         }
         return result;
     }
 
     /// <param name="snapshots">Every snapshot, oldest first (not only the ones the song is in).</param>
     /// <param name="owned">When the song entered the library (earliest of added and purchased), if known.</param>
+    /// <param name="durationMs">The song's length, for the impossible-plays check (0: unknown, not checked).</param>
     public static TrackCount Count(
         IReadOnlyList<SnapshotRow> snapshots, long trackId, DateTimeOffset? owned,
-        IReadOnlyDictionary<long, ObservationRow> bySnapshot, CountSource mode)
+        IReadOnlyDictionary<long, ObservationRow> bySnapshot, CountSource mode, long durationMs = 0)
     {
         var result = new TrackCount { TrackId = trackId };
         var phone = new Counter();
@@ -134,8 +151,15 @@ public static class PlayCounter
                     && !(obs.LastPlayed is { } flp && flp < seenBefore.TakenAt - CopiedPlaysTolerance);
                 if (addedSincePrevious)
                 {
-                    if (v > 0 || skips > 0)
-                        result.Intervals.Add(new PlayInterval(trackId, Clamp(owned!.Value, seenBefore!.TakenAt, snap.TakenAt), snap.TakenAt, v, skips, IntervalKind.NewSong));
+                    var since = Clamp(owned!.Value, seenBefore!.TakenAt, snap.TakenAt);
+                    int plays = v;
+                    if (!Fits(plays, since, snap.TakenAt, obs.LastPlayed, durationMs))
+                    {
+                        result.ImpossiblePlays += plays;
+                        plays = 0;
+                    }
+                    if (plays > 0 || skips > 0)
+                        result.Intervals.Add(new PlayInterval(trackId, since, snap.TakenAt, plays, skips, IntervalKind.NewSong));
                 }
                 else
                 {
@@ -167,6 +191,11 @@ public static class PlayCounter
                     result.CopiedPlays += delta;
                     delta = 0;
                 }
+                if (!Fits(delta, gapStart ?? prevAt, snap.TakenAt, obs.LastPlayed, durationMs))
+                {
+                    result.ImpossiblePlays += delta;
+                    delta = 0;
+                }
                 if (delta > 0 || skipDelta > 0)
                     result.Intervals.Add(new PlayInterval(trackId, prevAt, snap.TakenAt, delta, skipDelta, IntervalKind.Tracked));
             }
@@ -180,6 +209,19 @@ public static class PlayCounter
         result.Total = prevValue ?? 0;
         result.Skips = prevSkips ?? 0;
         return result;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="plays"/> plays fit end to end in the time they had: from <paramref name="since"/> (when the
+    /// count was last seen) to the last play if it falls in the gap, else to <paramref name="until"/> (this snapshot).
+    /// One extra play is allowed for a play already under way at <paramref name="since"/>.
+    /// </summary>
+    static bool Fits(int plays, DateTimeOffset since, DateTimeOffset until, DateTimeOffset? lastPlayed, long durationMs)
+    {
+        if (plays <= 1 || durationMs < MinCheckedDurationMs) return true;
+        var end = lastPlayed is { } lp && lp > since && lp < until ? lp : until;
+        double room = (end - since + PlayTimeTolerance).TotalMilliseconds;
+        return plays <= Math.Floor(room / durationMs) + 1;
     }
 
     static DateTimeOffset? LastRead(IReadOnlyList<SnapshotRow> snapshots, int before, Func<SnapshotRow, bool> reads)

@@ -110,6 +110,14 @@ Read this before implementing. Each item cost real time to discover.
   MPEG-1 Layer III 192 kbps stream. The iPhone said "may be corrupted or damaged". Fixed by remuxing with no
   re-encode (`ffmpeg -c copy -map_metadata 0 -id3v2_version 3 -write_xing 1`) and overwriting the file in place
   so the iTunes entry kept its play count and playlists. The file came from an old download store (it had a vendor `PRIV` frame).
+- **A damaged file inflates its own play count:** playing a damaged song on the phone fails instantly, and the
+  phone counts each failure as a finished play with no skip. A few minutes of tries took one song from 9 plays to 290
+  (281 "plays" of a 4½-minute song inside two hours). Rewound throws out rises that can't fit in the time (SPEC §6).
+  Then 117 more on one more try, so the rule must hold across several jumps.
+  Also: repairing a file on disk doesn't make iTunes send it to the phone; the phone keeps its old copy (check
+  `item_extra.file_size` in a fresh pull). Editing the song's info in iTunes and syncing didn't help either. What
+  worked: remove the song's download on the phone, then sync, so iTunes copies the fixed file. The phone's new item
+  kept the same `sync_id`, so matching to iTunes was unaffected.
 - **Permanent "waiting to sync" circles:** a group of songs (ones bought on the phone)
   kept a dotted "waiting to sync" circle in iTunes' device view after several syncs, even
   after authorizing the PC. They play fine on both sides. The phone holds its own store download and iTunes

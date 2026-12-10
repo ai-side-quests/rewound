@@ -221,9 +221,12 @@ public sealed partial class HealthViewModel : JobViewModel
             report.Without(HealthIssueKind.DamagedMp3, repaired).Save(_profile.DataFolder);
             Core.Diagnostics.AppLog.Info($"Repaired {repaired.Count} MP3s; {damaged.Count - repaired.Count} skipped.");
         }
-        SummaryText = "If a repaired song doesn't play right, delete it and rename its .bak back to .mp3.";
+        SummaryText = "iTunes won't send a repaired file to your iPhone by itself: on the phone, remove each song's download " +
+                      "(long-press it, then Remove → Remove Download), then sync. Don't play it on the phone before that: the " +
+                      "old copy still fails, and each try counts as a play. If a repaired song doesn't play right on this PC, " +
+                      "delete it and rename its .bak back to .mp3.";
         return repaired.Count == damaged.Count
-            ? $"Repaired {(repaired.Count == 1 ? "1 MP3" : $"all {repaired.Count} MP3s")}. Sync your iPhone to send it the fixed {(repaired.Count == 1 ? "file" : "files")}."
+            ? $"Repaired {(repaired.Count == 1 ? "1 MP3" : $"all {repaired.Count} MP3s")}. To get {(repaired.Count == 1 ? "it" : "them")} onto your iPhone, see below."
             : $"Repaired {repaired.Count} of {damaged.Count} MP3s; see the Results for the rest.";
     }
 

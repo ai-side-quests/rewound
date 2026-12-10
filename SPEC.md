@@ -109,6 +109,7 @@ Walk the observations in time order. For each consecutive pair:
 - `delta = new` if `new < old` (**reset** — the counter restarted; everything after the reset is new plays).
 - Track missing in the new snapshot → contributes 0 (deleted/removed), not negative.
 - Track new since the old snapshot → `delta = new` only if `date_added` is after the old snapshot; otherwise treat its first observation as a baseline (it existed but wasn't tracked yet).
+- **Impossible plays:** a rise must fit end to end in the time it had: from when the count was last seen to the song's `last_played` (if that falls in the gap; else the new snapshot), plus one play already under way and a little clock slack. A rise that doesn't fit isn't counted at all (a damaged file the phone "finishes" instantly racks up hundreds of plays, NOTES §5), and the Rewind says so in a footnote. Songs shorter than 30 s or of unknown length aren't checked.
 
 ### Whole-device resets
 If ≥ 60% of tracks with plays drop at once, or the phone's UDID / library ID changes, record a `reset_event`, show a notice ("Looks like this phone was restored or replaced — your history is safe"), and continue with per-track reset logic. A new phone is linked via "Link a new phone" and keeps the profile's history.

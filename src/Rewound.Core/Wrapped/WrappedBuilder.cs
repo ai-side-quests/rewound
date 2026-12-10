@@ -34,7 +34,8 @@ public sealed class WrappedBuilder(RewoundStore store)
         var tracks = store.Tracks().ToDictionary(t => t.Id);
         var observations = store.Observations();
         var exclusions = Exclusions.Resolve(store, tracks);
-        var counts = PlayCounter.CountAll(snapshots, observations, tracks.ToDictionary(kv => kv.Key, kv => kv.Value.Owned), o.CountSource);
+        var counts = PlayCounter.CountAll(snapshots, observations, tracks.ToDictionary(kv => kv.Key, kv => kv.Value.Owned), o.CountSource,
+            tracks.ToDictionary(kv => kv.Key, kv => kv.Value.DurationMs));
 
         // ---- the period ----------------------------------------------------------------------------------------
         var tz = o.TimeZone;
@@ -225,6 +226,10 @@ public sealed class WrappedBuilder(RewoundStore store)
             notes.Add($"Your phone was reset or replaced on {reset.DetectedAt.ToLocalTime():MM/dd/yyyy}. Plays were counted through it.");
         int copied = counts.Values.Where(c => !exclusions.IsExcluded(c.TrackId)).Count(c => c.CopiedPlays > 0);
         if (copied > 0) notes.Add($"{copied} {(copied == 1 ? "song's count" : "songs' counts")} went up without being played (plays copied from another copy), so those plays aren't counted.");
+        var impossible = counts.Values.Where(c => c.ImpossiblePlays > 0 && !exclusions.IsExcluded(c.TrackId)).ToList();
+        if (impossible.Count > 0)
+            notes.Add($"{impossible.Count} {(impossible.Count == 1 ? "song's count" : "songs' counts")} jumped by more plays than could fit in the time ({impossible.Sum(c => c.ImpossiblePlays):N0} in all), " +
+                      "usually a damaged file your phone skips through, so those plays aren't counted.");
         if (exclusions.TrackIds.Count > 0) notes.Add($"{exclusions.TrackIds.Count} excluded songs are left out.");
 
         return new WrappedReport

@@ -103,6 +103,65 @@ public class PlayCounterTests
         Assert.Equal(64, c.Total);
     }
 
+    // A 4:26 song, as in a real case: a damaged file the phone "finished" 281 times in under two hours.
+    const long SongMs = 266_631;
+
+    /// <summary>Snapshots at the given hours after Day0, with phone counts (-1: not in it) and last-played hours.</summary>
+    static TrackCount RunHours(long durationMs, int? ownedHour, params (double Hour, int Phone, double? LastPlayedHour)[] points)
+    {
+        var snapshots = points.Select((p, i) => new SnapshotRow(i + 1, Day0.AddHours(p.Hour), "phone", 1, "manual", null)).ToList();
+        var obs = points.Select((p, i) => new ObservationRow(i + 1, 7, p.Phone, 0, null,
+            p.LastPlayedHour is { } lp ? Day0.AddHours(lp) : null, null))
+            .Where(o => o.PhonePlays >= 0).ToDictionary(o => o.SnapshotId);
+        return PlayCounter.Count(snapshots, 7, ownedHour is { } o ? Day0.AddHours(o) : null, obs, CountSource.Max, durationMs);
+    }
+
+    [Fact]
+    public void Plays_that_cant_fit_before_the_last_play_are_not_counted()
+    {
+        // Count 9 at 8:11 PM; 290 the next evening, last played at 9:53 PM: 281 plays in 1 h 42 min.
+        var c = RunHours(SongMs, -1000, (20.18, 9, -3000), (44, 290, 21.9));
+        Assert.Equal(0, Plays(c, IntervalKind.Tracked));
+        Assert.Equal(281, c.ImpossiblePlays);
+        Assert.Equal(290, c.Total);                                  // later plays count from the new value
+        var later = RunHours(SongMs, -1000, (20.18, 9, -3000), (44, 290, 21.9), (68, 293, 60));
+        Assert.Equal(3, Plays(later, IntervalKind.Tracked));
+    }
+
+    [Fact]
+    public void Plays_that_cant_fit_in_the_gap_are_not_counted_even_without_a_last_played_date()
+    {
+        var c = RunHours(SongMs, -1000, (0, 10, null), (2, 60, null));    // 50 plays of 4:26 in 2 hours
+        Assert.Equal(0, Plays(c, IntervalKind.Tracked));
+        Assert.Equal(50, c.ImpossiblePlays);
+    }
+
+    [Theory]
+    [InlineData(25)]     // 25 plays in 1 h 42 min of a 4:26 song: just fits (with a play already under way)
+    [InlineData(20)]
+    public void Heavy_but_possible_listening_counts(int plays)
+    {
+        var c = RunHours(SongMs, -1000, (20.18, 9, -3000), (44, 9 + plays, 21.9));
+        Assert.Equal(plays, Plays(c, IntervalKind.Tracked));
+        Assert.Equal(0, c.ImpossiblePlays);
+    }
+
+    [Fact]
+    public void A_day_on_repeat_counts_and_unknown_lengths_are_not_checked()
+    {
+        Assert.Equal(300, Plays(RunHours(SongMs, -1000, (0, 0, null), (24, 300, 23.9)), IntervalKind.Tracked));       // 22 hours of one song
+        Assert.Equal(281, Plays(RunHours(0, -1000, (20.18, 9, null), (21, 290, null)), IntervalKind.Tracked));         // no length: no check
+    }
+
+    [Fact]
+    public void A_new_song_with_impossible_plays_counts_none()
+    {
+        var c = RunHours(SongMs, 1, (0, -1, null), (3, 100, 2.5));   // added at 1:00, 100 plays by 2:30
+        Assert.Equal(0, Plays(c));
+        Assert.Equal(100, c.ImpossiblePlays);
+        Assert.Equal(5, Plays(RunHours(SongMs, 1, (0, -1, null), (3, 5, 2.5)), IntervalKind.NewSong));
+    }
+
     [Fact]
     public void Skips_are_counted_like_plays()
     {

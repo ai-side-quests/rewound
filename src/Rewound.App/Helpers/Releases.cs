@@ -12,6 +12,7 @@ public static class Releases
             "A new Library health page (Ctrl+4) checks your iTunes library, its music files and your iPhone's last copy. It finds damaged MP3s (junk before the music that makes players skip them), missing files, songs your iPhone has no file for, purchases that aren't downloaded, and songs missing an artist or genre, and says what to do about each.",
             "Checking only reads: nothing in iTunes, on your iPhone or in your files is changed. The last check's results stay on the page.",
             "Repair damaged MP3s: Rewound tries each repair first (a dry run), asks, then cuts the junk out without re-encoding. The file is replaced where it is, so iTunes keeps its plays and playlists, and the original is kept as a .bak.",
+            "Plays that can't have happened aren't counted: if a song's count jumps by more plays than fit in the time since Rewound last saw it (a damaged file your iPhone \"plays\" instantly, over and over), the jump is left out and your Rewind says so.",
             "Settings, Changelog and About moved to Ctrl+5, Ctrl+6 and Ctrl+7.",
         ]),
         new("0.3.0", new DateOnly(2026, 12, 7), "Tray mode",
