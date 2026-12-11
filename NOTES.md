@@ -71,6 +71,10 @@ Read this before implementing. Each item cost real time to discover.
 - A connected/syncing phone can also lock the library. The play-count push works fine with the phone unplugged,
   because it uses the last pull.
 - Writing play counts is idempotent if you only ever raise them, so re-running is safe.
+- **But never push a linked song** (phone `sync_id` = iTunes persistent ID): iTunes adds the phone's plays since the
+  last sync (`play_count_recent`) on every sync, so raising iTunes first makes those plays count twice. The prototype
+  pushed everything by name; that was only safe right after a sync. In one real library (12/09/2026) all 981 paired
+  songs were linked, so the push had nothing to do; it matters for songs re-bought or re-added under a new ID.
 - The prototype created **"(from iPhone)"** copies whenever a playlist name existed, and re-runs multiplied them.
   They had to be deleted and renamed by hand several times. **This is what §9 of the spec must eliminate.**
 - iTunes `Duration` is seconds (float); phone `total_time_ms` is ms.

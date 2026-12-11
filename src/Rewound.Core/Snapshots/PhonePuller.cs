@@ -30,12 +30,15 @@ public static class PhonePuller
         foreach (var d in pulls.GetDirectories().OrderByDescending(d => d.Name))
         {
             if (!File.Exists(Path.Combine(d.FullName, "MediaLibrary.sqlitedb"))) continue;
-            var at = DateTime.TryParseExact(d.Name, "yyyy-MM-dd_HHmmss", System.Globalization.CultureInfo.InvariantCulture,
-                                            System.Globalization.DateTimeStyles.AssumeLocal, out var t) ? t : d.CreationTime;
-            return (d.FullName, new DateTimeOffset(at));
+            return (d.FullName, FolderTime(d) ?? new DateTimeOffset(d.CreationTime));
         }
         return null;
     }
+
+    /// <summary>When a pull was taken, from its folder name (yyyy-MM-dd_HHmmss, local time); null for other names.</summary>
+    public static DateTimeOffset? FolderTime(DirectoryInfo folder) =>
+        DateTime.TryParseExact(folder.Name, "yyyy-MM-dd_HHmmss", System.Globalization.CultureInfo.InvariantCulture,
+                               System.Globalization.DateTimeStyles.AssumeLocal, out var t) ? new DateTimeOffset(t) : null;
 
     static void Prune(string dataFolder)
     {

@@ -8,6 +8,7 @@ using Rewound.Core.Library;
 using Rewound.Core.Migration;
 using Rewound.Core.Snapshots;
 using Rewound.Core.Storage;
+using Rewound.Core.Sync;
 using Rewound.Core.Wrapped;
 using Rewound.Device;
 
@@ -41,6 +42,8 @@ public static class Program
                                       songs the phone can't play, missing details (changes nothing)
           repair-mp3 [--apply]        Cut the junk out of the damaged MP3s the last health check found. Without
                                       --apply it's a dry run; with it, each original is kept as a .bak
+          push-plays [--apply]        Raise iTunes play counts to your iPhone's for songs iTunes can't update when
+                                      it syncs (iTunes must be open). Without --apply it's a dry run
           exclude list | add <artist|track|playlist> <value> | remove <kind> <value>
           profile [--name <name>] [--count-source max|phone|itunes]
           diagnose [--out <zip>]      Diagnostic file: database layout and log, no personal data
@@ -74,6 +77,7 @@ public static class Program
                 "finalize" => Finalize(store, args),
                 "health" => Health(store, args),
                 "repair-mp3" => RepairMp3(store, args),
+                "push-plays" => PushPlays(store, args),
                 "exclude" => Exclude(store, args),
                 "profile" => Profile(store, args),
                 "diagnose" => Diagnose(store, args),
@@ -227,6 +231,48 @@ public static class Program
                               "(long-press it, Remove > Remove Download), then sync. Until then the phone's old copy still fails, " +
                               "and each try counts as a play.");
         return failed > 0 ? 1 : 0;
+    }
+
+    // ------------------------------------------------------------------ push-plays
+
+    static int PushPlays(RewoundStore store, Args args)
+    {
+        bool apply = args.Flag("--apply");
+        var plan = PlayPushPlanner.Plan(store);
+        Console.WriteLine($"From snapshot #{plan.Snapshot.Id} ({plan.Snapshot.TakenAt.LocalDateTime:MM/dd/yyyy h:mm tt}).");
+        Console.WriteLine($"  {plan.Linked:N0} songs with more plays on the phone are linked to iTunes, so its next sync adds them; they're left alone.");
+        foreach (var h in plan.Held)
+            Console.WriteLine($"  Held back: {h.Artist} - {h.Title} (iTunes {h.ITunesPlays:N0}, phone {h.PhonePlays:N0}). {h.Reason}");
+        if (plan.Items.Count == 0) { Console.WriteLine("Nothing to push: iTunes is up to date."); return 0; }
+
+        if (!apply && !ITunesComReader.IsITunesRunning())
+        {
+            Console.WriteLine($"{plan.Items.Count:N0} songs have more plays on the phone than in iTunes (as of that snapshot):");
+            foreach (var i in plan.Items) Console.WriteLine($"  {i.ITunesPlays,5:N0} -> {i.PhonePlays,-5:N0} {i.Artist} - {i.Title}");
+            Console.WriteLine("iTunes isn't open, so this is from the snapshot only. Open iTunes and run it again to check each song there.");
+            return 0;
+        }
+        Console.WriteLine(apply ? $"Raising {plan.Items.Count:N0} iTunes play counts..." : $"Dry run for {plan.Items.Count:N0} songs: nothing will be changed.");
+        var results = ITunesPlayWriter.Push(plan.Items, apply);
+        foreach (var r in results)
+        {
+            string name = $"{r.Item.Artist} - {r.Item.Title}";
+            Console.WriteLine(r.Outcome switch
+            {
+                PlayPushOutcome.Raised => $"  {r.Before,5:N0} -> {r.After,-5:N0} {name}{(r.DateChanged ? " (and last played)" : "")}",
+                PlayPushOutcome.WouldRaise => $"  {r.Before,5:N0} -> {r.After,-5:N0} {name}{(r.DateChanged ? " (and last played)" : "")}",
+                PlayPushOutcome.UpToDate => $"  up to date ({r.Before:N0}) {name}",
+                _ => $"  Skipped: {name}. {r.Detail}",
+            });
+        }
+        int changed = results.Count(r => r.Outcome is PlayPushOutcome.Raised or PlayPushOutcome.WouldRaise);
+        int skipped = results.Count(r => !r.Ok);
+        Console.WriteLine();
+        Console.WriteLine(apply
+            ? $"Raised {changed:N0}, skipped {skipped:N0}."
+            : $"{changed:N0} would be raised, {skipped:N0} skipped. Run with --apply to raise them.");
+        if (apply) AppLog.Info($"Play-count push: raised {changed}, skipped {skipped}, from snapshot #{plan.Snapshot.Id}.");
+        return skipped > 0 ? 1 : 0;
     }
 
     static string HealthTitle(HealthIssueKind kind) => kind switch

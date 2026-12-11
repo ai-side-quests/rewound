@@ -200,7 +200,10 @@ Goal: the user never has to delete or rename playlists by hand.
   - Update in place; preserve iTunes order and append new tracks at the end.
 - **Preview first:** show a diff per playlist with Apply / Cancel. Setting: "Apply automatically" for later.
 - **Blockers shown before applying:** tracks that are cloud-only in iTunes ("Download these in iTunes first" with a button that selects them), tracks on the phone that aren't in iTunes at all, and store-unavailable items (NOTES §5).
-- **Play counts:** while connected, raise iTunes `PlayedCount` to the phone's value when lower (never lower it), and set `PlayedDate`/`Rating` if newer/empty. Skip and report tracks iTunes refuses (`ITUNES_E_OBJECTLOCKED`, see NOTES §4).
+- **Play counts:** raise iTunes `PlayedCount` to the phone's value when lower (never lower it), and set `PlayedDate` if newer. Skip and report tracks iTunes refuses (`ITUNES_E_OBJECTLOCKED`, see NOTES §4).
+  - **Only for songs paired by name**, never for a phone song linked to its iTunes song (`sync_id` = persistent ID): iTunes adds a linked song's new phone plays at every sync, so pushing them too would count them twice after the next sync, and would undo a count the user reset on purpose.
+  - Work from the latest snapshot that read both sides and the phone copy it was taken from (the phone can be unplugged). Hold back songs whose plays Rewound didn't count (impossible or copied plays, §6).
+  - Ratings aren't pushed: a phone rating reaches iTunes through its own sync.
 - **iTunes → phone:** still done by iTunes' own Sync. After applying, tell the user "Now press Sync in iTunes". Optionally investigate triggering it via COM (`IITIPodSource.UpdateIPod`) — only if it proves reliable for iPhones.
 - After a successful round, store new `playlist_state` for both sides.
 - **First run on a messy library** (like the owner's): a one-time "Fix my playlists" flow that does what we did by hand — compare, merge, and remove duplicate "(from iPhone)" lists the prototype created.
