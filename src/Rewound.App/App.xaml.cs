@@ -48,9 +48,8 @@ public partial class App : Application
         AppLog.Info($"{AppInfo.Name} {AppInfo.Version} started.");
         DispatcherUnhandledException += (_, x) =>
         {
-            AppLog.Error("Unexpected error.", x.Exception);
             x.Handled = true;
-            MessageBox.Show($"Something went wrong: {x.Exception.Message}\n\nThe details are in the log.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+            ShowError(x.Exception);
         };
 
         var themes = _themes = new ThemeManager();
@@ -108,6 +107,29 @@ public partial class App : Application
         else window.Show();
         main.Status.Start();
         main.Automation.Start();
+    }
+
+    bool _showingError;
+    readonly HashSet<string> _shownErrors = [];
+
+    /// <summary>
+    /// An error nothing else caught: logged, and shown in one box at a time. While a box is open the app keeps
+    /// running (timers fire), so another error waits in the log instead of stacking a second box on the first, and
+    /// the same error is only shown once.
+    /// </summary>
+    void ShowError(Exception e)
+    {
+        string text = Problems.Describe(e);
+        bool seen = !_shownErrors.Add(text);
+        AppLog.Error(seen ? $"Unexpected error, again: {text}" : "Unexpected error.", seen ? null : e);
+        if (seen || _showingError) return;
+        _showingError = true;
+        try
+        {
+            string message = Problems.IsDotNetUpdated(e) ? text : $"Something went wrong: {text}\n\nThe details are in the log.";
+            MessageBox.Show(message, AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally { _showingError = false; }
     }
 
     protected override void OnExit(ExitEventArgs e)

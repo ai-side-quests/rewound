@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Rewound.App.Helpers;
 using Rewound.Core.Diagnostics;
 using Rewound.Core.Snapshots;
 using Rewound.Device;
@@ -18,6 +19,7 @@ public sealed partial class StatusMonitor : ObservableObject
     readonly Profile _profile;
     readonly DispatcherTimer _timer;
     readonly Dictionary<string, (string? Name, DateTime AskedAt)> _names = [];
+    readonly HashSet<string> _reported = [];
     HashSet<string> _linked = [];
     bool _polling;
 
@@ -87,13 +89,40 @@ public sealed partial class StatusMonitor : ObservableObject
         _polling = true;
         try
         {
-            var (phone, itunes) = await Task.Run(() => (ProbePhone(), ProbeITunes()));
+            var (phone, itunes) = await Task.Run(() => (
+                Check<(string Text, string Tone, string Tip, bool Unreachable)>(ProbePhone, e => ("Can't check iPhone", "warn", Tip(e, "iPhone"), false)),
+                Check(ProbeITunes, e => ("Can't check iTunes", "warn", Tip(e, "iTunes")))));
             (PhoneText, PhoneTone, PhoneTip, _) = phone;
             IsPhoneReady = phone.Tone == "good";
             IsPhoneUnreachable = phone.Unreachable;
             (ITunesText, ITunesTone, ITunesTip) = itunes;
         }
+        // A background check never opens an error box: it runs every few seconds, so it would open one each time.
+        catch (Exception e) { Report(e); }
         finally { _polling = false; }
+    }
+
+    /// <summary>Runs a probe; if it fails, logs why (once) and shows <paramref name="failed"/> in the pill instead.</summary>
+    T Check<T>(Func<T> probe, Func<Exception, T> failed)
+    {
+        try { return probe(); }
+        catch (Exception e)
+        {
+            Report(e);
+            return failed(e);
+        }
+    }
+
+    static string Tip(Exception e, string what) => Problems.IsDotNetUpdated(e)
+        ? Problems.RestartText
+        : $"Rewound couldn't check for {what}. The details are in the log.";
+
+    /// <summary>Logs a failed check the first time it happens, not every few seconds after.</summary>
+    void Report(Exception e)
+    {
+        lock (_reported)
+            if (!_reported.Add($"{e.GetType().FullName}: {e.Message}")) return;
+        AppLog.Error("A status check failed.", e);
     }
 
     (string Text, string Tone, string Tip, bool Unreachable) ProbePhone()

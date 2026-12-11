@@ -14,6 +14,7 @@ public static class Releases
             "Repair damaged MP3s: Rewound tries each repair first (a dry run), asks, then cuts the junk out without re-encoding. The file is replaced where it is, so iTunes keeps its plays and playlists, and the original is kept as a .bak.",
             "Plays that can't have happened aren't counted: if a song's count jumps by more plays than fit in the time since Rewound last saw it (a damaged file your iPhone \"plays\" instantly, over and over), the jump is left out and your Rewind says so.",
             "Settings, Changelog and About moved to Ctrl+5, Ctrl+6 and Ctrl+7.",
+            "Fixed: when Windows updated .NET while Rewound was running, an empty error box opened every 30 seconds. Now the status bar says to restart Rewound, and an error box is never shown twice for the same problem or stacked on another one.",
         ]),
         new("0.3.0", new DateOnly(2026, 12, 7), "Tray mode",
         [
