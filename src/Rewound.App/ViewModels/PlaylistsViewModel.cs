@@ -185,6 +185,7 @@ public sealed partial class PlaylistsViewModel : JobViewModel
         var dry = await Sta.Run(() => ITunesRewoundPlaylistWriter.Write(work, folderPid, apply: false, cancel: cancel));
         await Task.Run(() => Record(dry, folderPid: null));
         foreach (var r in dry.Results) LogResult("Dry run", r);
+        RewoundPlaylists.LogProblems(dry);
 
         var ready = dry.Results.Where(r => r.Outcome is RewoundPlaylistOutcome.Created or RewoundPlaylistOutcome.Updated).ToList();
         if (ready.Count == 0)
@@ -216,6 +217,7 @@ public sealed partial class PlaylistsViewModel : JobViewModel
         var applied = await Sta.Run(() => ITunesRewoundPlaylistWriter.Write(readyPlans, folderPid, apply: true, progress: StepProgress));
         await Task.Run(() => Record(applied, applied.FolderPid));
         foreach (var r in applied.Results) LogResult("Playlists", r);
+        RewoundPlaylists.LogProblems(applied);
         if (applied.MadeFolder) Log("Playlists", "Made a \"Rewound\" folder in iTunes for them.");
 
         int made = applied.Results.Count(r => r.Outcome == RewoundPlaylistOutcome.Created);

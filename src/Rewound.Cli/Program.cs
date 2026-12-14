@@ -339,6 +339,7 @@ public static class Program
             foreach (var (s, why) in r.Problems) Console.WriteLine($"      ! {s.Display}: {why}");
             RewoundPlaylists.Record(store, r, now);
         }
+        RewoundPlaylists.LogProblems(write);
         if (write.MadeFolder) Console.WriteLine("Made a \"Rewound\" playlist folder in iTunes.");
         int problems = write.Results.Count(r => !r.Ok);
         if (apply)

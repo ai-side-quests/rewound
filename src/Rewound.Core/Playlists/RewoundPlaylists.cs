@@ -177,6 +177,16 @@ public static class RewoundPlaylists
         }
     }
 
+    /// <summary>Writes every playlist that didn't go through, and why, to the log (the Results table goes when the app closes).</summary>
+    public static void LogProblems(RewoundPlaylistWrite write)
+    {
+        foreach (var r in write.Results.Where(r => !r.Ok))
+        {
+            Diagnostics.AppLog.Info($"Rewound playlist \"{r.Plan.Name}\"{(r.DryRun ? " (dry run)" : "")}: {r.Outcome}. {r.Detail}");
+            foreach (var (song, problem) in r.Problems) Diagnostics.AppLog.Info($"  {song.Display}: {problem}");
+        }
+    }
+
     /// <summary>Picks a playlist back up after it was renamed or deleted in iTunes: the next update makes it again.</summary>
     public static void Recreate(RewoundStore store, RewoundPlaylistKind kind, int year) => store.ForgetRewoundPlaylist(kind.ToString(), year);
 }

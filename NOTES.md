@@ -92,6 +92,11 @@ Read this before implementing. Each item cost real time to discover.
   C# no `CastTo` is needed: `InvokeMember` finds `AddTrack` on the object `CreatePlaylist` returns.
 - To take a song out of a playlist, call `Delete` on the track object from **that playlist's** `Tracks` and check its
   `Playlist` property first: `Delete` on a track from the library playlist deletes the song from the library.
+- **After a song is taken out of a playlist, every COM object fetched before is stale** (found 12/13/2026): calls on
+  it fail with `0xA0040202` "The playlist has been deleted" / "The track has been deleted", even though nothing was
+  deleted. That includes the playlist itself, `LibraryPlaylist.Tracks` and library tracks looked up earlier. So fetch
+  the playlist again by persistent ID before each `Delete`, and fetch the library and each track again after the
+  removals, right before `AddTrack`. (Adding songs doesn't do this: 25 `AddTrack` calls on one object worked.)
 - **`ITUNES_E_OBJECTLOCKED` (0xA0040203, -1610350077) "The track is not modifiable"**: raised for **dozens of tracks**
   that were **cloud-only purchases** (in the library but not downloaded). They fail `CastTo(…, "IITFileOrCDTrack")`.
   After they were downloaded in iTunes, the same writes succeeded. **Detect these up front** and tell the user to

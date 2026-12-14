@@ -60,12 +60,7 @@ public static class ITunesRewoundPlaylistWriter
     public static RewoundPlaylistWrite Write(IReadOnlyList<RewoundPlaylistPlan> plans, string? folderPid, bool apply,
                                             Action<int, int>? progress = null, CancellationToken cancel = default)
     {
-        object app = Com.ITunes();
-        object libraryPlaylist = Com.Need(app, "LibraryPlaylist");
-        object library = Com.Need(libraryPlaylist, "Tracks");
-        object source = Com.Need(app, "LibrarySource");
-        object playlists = Com.Need(source, "Playlists");
-        var ctx = new Context(app, library, playlists, folderPid, apply);
+        var ctx = new Context(Com.ITunes(), folderPid, apply);
         try
         {
             var results = new List<RewoundPlaylistResult>(plans.Count);
@@ -78,27 +73,63 @@ public static class ITunesRewoundPlaylistWriter
             progress?.Invoke(plans.Count, plans.Count);
             return new RewoundPlaylistWrite(results, ctx.FolderPid, ctx.MadeFolder);
         }
-        finally
-        {
-            Com.Release(ctx.Folder);
-            foreach (var o in new[] { playlists, source, library, libraryPlaylist }) Com.Release(o);
-        }
+        finally { ctx.Release(); }
     }
 
-    sealed class Context(object app, object library, object playlists, string? folderPid, bool apply)
+    /// <summary>
+    /// The iTunes objects a run works with. Once a song is taken out of a playlist, iTunes treats every object fetched
+    /// before as deleted (0xA0040202), so after that <see cref="Refresh"/> fetches them all again.
+    /// </summary>
+    sealed class Context
     {
-        public object App { get; } = app;
-        public object Library { get; } = library;
-        public object Playlists { get; } = playlists;
-        public bool Apply { get; } = apply;
-        public string? FolderPid { get; set; } = folderPid;
+        object? _libraryPlaylist, _source;
+
+        public Context(object app, string? folderPid, bool apply)
+        {
+            App = app;
+            FolderPid = folderPid;
+            Apply = apply;
+            Fetch();
+        }
+
+        public object App { get; }
+        public object Library { get; private set; } = null!;
+        public object Playlists { get; private set; } = null!;
+        public bool Apply { get; }
+        public string? FolderPid { get; set; }
         public object? Folder { get; set; }
         public bool FolderLooked { get; set; }
         public bool MadeFolder { get; set; }
+        /// <summary>Set before a clear: the objects need fetching again before they're used.</summary>
+        public bool Stale { get; set; }
+
+        void Fetch()
+        {
+            _libraryPlaylist = Com.Need(App, "LibraryPlaylist");
+            Library = Com.Need(_libraryPlaylist, "Tracks");
+            _source = Com.Need(App, "LibrarySource");
+            Playlists = Com.Need(_source, "Playlists");
+        }
+
+        public void Refresh()
+        {
+            Release();
+            Fetch();
+            Folder = null;
+            FolderLooked = false;
+            Stale = false;
+        }
+
+        public void Release()
+        {
+            Com.Release(Folder);
+            foreach (var o in new[] { Playlists, _source, Library, _libraryPlaylist }) Com.Release(o);
+        }
     }
 
     static RewoundPlaylistResult WriteOne(Context ctx, RewoundPlaylistPlan plan)
     {
+        if (ctx.Stale) ctx.Refresh();
         var problems = new List<(PlaylistSong, string)>();
         RewoundPlaylistResult Result(RewoundPlaylistOutcome outcome, string? pid = null, int added = 0, int removed = 0,
                                      IReadOnlyList<long>? trackIds = null, string? detail = null) =>
@@ -137,9 +168,17 @@ public static class ITunesRewoundPlaylistWriter
                 int added = wantedSet.Count(p => !liveSet.Contains(p)), removed = liveSet.Count(p => !wantedSet.Contains(p));
                 if (!ctx.Apply) return Result(RewoundPlaylistOutcome.Updated, pid, added, removed);
 
-                Clear(ctx.App, playlist, pid, problems);
-                var now = Add(playlist, tracks, problems);
-                return Result(RewoundPlaylistOutcome.Updated, pid, added, removed, now);
+                // Once a song is taken out of a playlist, iTunes treats every object fetched before as deleted
+                // (0xA0040202): the playlist, the library and its songs. So all of them are fetched afresh after.
+                Com.Release(playlist);
+                playlist = null;
+                foreach (var (_, old) in tracks) Com.Release(old);
+                tracks.Clear();
+                problems.Clear();   // the refill looks every song up again
+                ctx.Stale = true;
+                Clear(ctx.App, pid);
+                ctx.Refresh();
+                return Refill(ctx.App, ctx.Library, ctx.Playlists, pid, plan, problems, added, removed);
             }
 
             if (wanted.Count == 0) return Result(RewoundPlaylistOutcome.Empty, detail: "No songs for it yet.");
@@ -165,6 +204,32 @@ public static class ITunesRewoundPlaylistWriter
             foreach (var (_, t) in tracks) Com.Release(t);
             Com.Release(playlist);
         }
+    }
+
+    /// <summary>After a clear: fetches the app's playlist and library afresh and adds each song, looked up just before.</summary>
+    static RewoundPlaylistResult Refill(object app, object library, object playlists, string pid, RewoundPlaylistPlan plan,
+                                        List<(PlaylistSong, string)> problems, int added, int removed)
+    {
+        object? playlist = null;
+        try
+        {
+            playlist = ByPid(playlists, pid) ?? throw new InvalidOperationException("The playlist went away while Rewound was updating it.");
+            var now = new List<long>();
+            foreach (var song in plan.Songs)
+            {
+                object? track = Track(library, song.ITunesPid!);
+                if (track is null) { problems.Add((song, "iTunes doesn't have this song any more.")); continue; }
+                try
+                {
+                    Com.Release(Com.Call(playlist, "AddTrack", track));
+                    now.Add(song.TrackId);
+                }
+                catch (Exception e) when (Com.Unwrap(e) is COMException c) { problems.Add((song, Why(c))); }
+                finally { Com.Release(track); }
+            }
+            return new(plan, RewoundPlaylistOutcome.Updated, false, pid, added, removed, problems, now, null);
+        }
+        finally { Com.Release(playlist); }
     }
 
     /// <summary>Makes the playlist in the "Rewound" folder, or at the top if the folder can't be had.</summary>
@@ -227,30 +292,66 @@ public static class ITunesRewoundPlaylistWriter
     }
 
     /// <summary>
-    /// Takes every song out of the playlist, from the end. Each song object is checked to belong to this playlist before
-    /// it's deleted: Delete on a library song would delete the song itself.
+    /// Takes every song out of the playlist, last first, fetching the playlist afresh by ID each time: after a song is
+    /// taken out, iTunes reports the playlist object it came from as deleted (0xA0040202). Each song object is
+    /// checked to belong to this playlist before it's deleted: Delete on a library song would delete the song itself.
+    /// Stops with a message saying how far it got if iTunes refuses (for example while it's syncing).
     /// </summary>
-    static void Clear(object app, object playlist, string playlistPid, List<(PlaylistSong, string)> problems)
+    static void Clear(object app, string playlistPid)
     {
-        object items = Com.Need(playlist, "Tracks");
-        try
+        object Fetch()
         {
-            for (int i = Convert.ToInt32(Com.Need(items, "Count")); i >= 1; i--)
+            object source = Com.Need(app, "LibrarySource");
+            object playlists = Com.Need(source, "Playlists");
+            try { return ByPid(playlists, playlistPid) ?? throw new InvalidOperationException("The playlist went away while Rewound was updating it."); }
+            finally
             {
-                object t = Com.Need(items, "Item", i);
-                try
-                {
-                    object? owner = Com.TryGet(t, "Playlist");
-                    bool inThisPlaylist;
-                    try { inThisPlaylist = owner != null && string.Equals(Com.PersistentId(app, owner), playlistPid, StringComparison.OrdinalIgnoreCase); }
-                    finally { Com.Release(owner); }
-                    if (!inThisPlaylist)
-                        throw new InvalidOperationException("Rewound couldn't confirm a song object belonged to its playlist, so it stopped before changing it.");
-                    Com.Call(t, "Delete");
-                }
-                finally { Com.Release(t); }
+                Com.Release(playlists);
+                Com.Release(source);
             }
         }
+        int Count()
+        {
+            object pl = Fetch();
+            try { return TrackCount(pl); }
+            finally { Com.Release(pl); }
+        }
+        int total = Count(), taken = 0;
+        string Stopped(string why) =>
+            $"iTunes stopped Rewound after it took {taken} of {total} songs out ({why}). If iTunes was syncing, let it finish, then update again: Rewound picks up from where the playlist is now.";
+        for (int n = total; n > 0; n = Count())
+        {
+            if (taken > total) throw new InvalidOperationException(Stopped("the playlist didn't get shorter"));
+            object? playlist = null, items = null, t = null, owner = null;
+            try
+            {
+                playlist = Fetch();
+                items = Com.Need(playlist, "Tracks");
+                t = Com.Get(items, "Item", n) ?? throw new InvalidOperationException(Stopped($"iTunes gave no song at position {n}"));
+                owner = Com.Get(t, "Playlist");
+                if (owner is null || !string.Equals(Com.PersistentId(app, owner), playlistPid, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(Stopped("it couldn't confirm a song object belonged to this playlist, so it didn't touch it"));
+                Com.Call(t, "Delete");
+                taken++;
+            }
+            catch (Exception e) when (Com.Unwrap(e) is COMException c)
+            {
+                throw new InvalidOperationException(Stopped($"error 0x{c.HResult:X8}: {c.Message.Trim()}"), c);
+            }
+            finally
+            {
+                Com.Release(owner);
+                Com.Release(t);
+                Com.Release(items);
+                Com.Release(playlist);
+            }
+        }
+    }
+
+    static int TrackCount(object playlist)
+    {
+        object items = Com.Need(playlist, "Tracks");
+        try { return Convert.ToInt32(Com.Need(items, "Count")); }
         finally { Com.Release(items); }
     }
 
