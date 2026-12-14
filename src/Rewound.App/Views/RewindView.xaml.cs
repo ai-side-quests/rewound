@@ -18,7 +18,6 @@ public partial class RewindView : UserControl
 {
     const string Host = "rewind.rewound.example";
     static readonly string StartUrl = $"https://{Host}/rewind.html";
-    static Task<CoreWebView2Environment>? _environment;
 
     RewindViewModel? _vm;
     bool _ready, _shown;
@@ -48,11 +47,13 @@ public partial class RewindView : UserControl
         {
             _vm.PageMessageChanged -= OnPageMessage;
             _vm.ThemeChanged -= OnTheme;
+            _vm.Share.PropertyChanged -= OnShare;
         }
         _vm = vm;
         if (vm is null) return;
         vm.PageMessageChanged += OnPageMessage;
         vm.ThemeChanged += OnTheme;
+        vm.Share.PropertyChanged += OnShare;
     }
 
     async void OnLoaded(object sender, RoutedEventArgs e)
@@ -63,7 +64,7 @@ public partial class RewindView : UserControl
         {
             _ = CoreWebView2Environment.GetAvailableBrowserVersionString();
             SetBackground();
-            await Web.EnsureCoreWebView2Async(await Environment());
+            await Web.EnsureCoreWebView2Async(await WebViews.Environment());
         }
         catch (Exception x) when (x is WebView2RuntimeNotFoundException or COMException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
@@ -75,25 +76,9 @@ public partial class RewindView : UserControl
         }
         if (!IsLoaded || Web.CoreWebView2 is not { } core) return;   // left the page while it started
 
-        var s = core.Settings;
-        s.AreDefaultContextMenusEnabled = false;
-        s.AreDevToolsEnabled = System.Diagnostics.Debugger.IsAttached;
-        s.AreBrowserAcceleratorKeysEnabled = false;   // Ctrl+1–7, Ctrl+T and the rest go to the window
-        s.IsStatusBarEnabled = false;
-        s.IsZoomControlEnabled = false;
-        s.IsPinchZoomEnabled = false;
-        s.IsSwipeNavigationEnabled = false;
-        s.IsPasswordAutosaveEnabled = false;
-        s.IsGeneralAutofillEnabled = false;
-        s.IsWebMessageEnabled = true;
-
-        string web = Path.Combine(AppContext.BaseDirectory, "Web");
-        core.SetVirtualHostNameToFolderMapping(Host, web, CoreWebView2HostResourceAccessKind.Deny);
-        core.NavigationStarting += (_, n) =>
-        {
-            if (!n.Uri.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) n.Cancel = true;
-        };
-        core.NewWindowRequested += (_, n) => n.Handled = true;
+        // Browser keys are off, so Ctrl+1–8, Ctrl+T and the rest go to the window.
+        WebViews.Lock(core, Host);
+        core.Settings.AreDevToolsEnabled = System.Diagnostics.Debugger.IsAttached;
         core.WebMessageReceived += OnWebMessage;
         core.ProcessFailed += (_, p) =>
         {
@@ -107,17 +92,13 @@ public partial class RewindView : UserControl
     void OnUnloaded(object sender, RoutedEventArgs e)
     {
         if (Current == this) Current = null;
+        if (_vm?.Share.IsOpen == true) _vm.Share.CloseCommand.Execute(null);
         Attach(null);
         _ready = false;
         // Don't take the keyboard focus away with it: hand it back to the window first.
         if (Web.IsKeyboardFocusWithin && Window.GetWindow(this) is { } window) window.Focus();
         Web.Dispose();
     }
-
-    /// <summary>One browser environment for the app, its data kept with Rewound's local app data (not next to the exe).</summary>
-    static Task<CoreWebView2Environment> Environment() =>
-        _environment ??= CoreWebView2Environment.CreateAsync(null,
-            Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "Rewound", "WebView2"));
 
     void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
@@ -152,8 +133,15 @@ public partial class RewindView : UserControl
         Post(_vm?.ThemeMessage(!Still && SystemParameters.ClientAreaAnimation));
     }
 
-    // Hidden until the page has drawn something, so it never flashes white.
-    void UpdateVisibility() => Web.Visibility = _shown ? Visibility.Visible : Visibility.Hidden;
+    void OnShare(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(SharePanel.IsOpen)) return;
+        UpdateVisibility();
+        if (_vm?.Share.IsOpen == false && _shown) Web.Focus();
+    }
+
+    // Hidden until the page has drawn something, so it never flashes white; and while share images are open.
+    void UpdateVisibility() => Web.Visibility = _shown && _vm?.Share.IsOpen != true ? Visibility.Visible : Visibility.Hidden;
 
     void SetBackground()
     {
@@ -178,7 +166,7 @@ public partial class RewindView : UserControl
     /// <summary>A picture of the web view as it is now, as PNG bytes (screenshots).</summary>
     public async Task<byte[]?> CaptureAsync()
     {
-        if (Web.CoreWebView2 is null) return null;
+        if (Web.CoreWebView2 is null || !Web.IsVisible) return null;
         using var stream = new MemoryStream();
         await Web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
         return stream.ToArray();

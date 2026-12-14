@@ -7,8 +7,9 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
-        new("0.7.0", new DateOnly(2026, 12, 13), "Leave things out",
+        new("0.7.0", new DateOnly(2026, 12, 13), "Share images, and leaving things out",
         [
+            "Share your Rewind: the new Share button on the Rewind page makes images for a story (1080 × 1920) or a post (1080 × 1080): a summary, your top songs, top artists, top genres and your year by month. Copy one to paste it anywhere, or Save all to put every image, in both sizes, in your Pictures folder.",
             "Settings has a new card, Left out of your stats: leave a playlist (say, Christmas), an artist or a song out of your Rewind, its top lists, your Rewound playlists (at their next update) and anything you share. Type a few letters, click Leave out; click Bring back to undo.",
             "Nothing in iTunes or on your iPhone changes, and the plays are still saved, so bringing something back puts its plays right back in.",
             "While something is left out, the first page of your Rewind says what, so it's never a surprise.",

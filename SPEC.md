@@ -40,7 +40,7 @@ Assume non-technical users for everything except installation of iTunes itself.
 - **UI:** **WPF** window hosting **WebView2** (already on Win10/11) with an HTML/CSS/JS front end. Lets the Wrapped pages reuse the report styling.
 - **Tray:** WinForms `NotifyIcon`. Notifications via Windows toast notifications.
 - **Storage:** one SQLite database per profile (`Microsoft.Data.Sqlite`) + plain files for exports.
-- **Images:** SkiaSharp renders share cards (no headless browser).
+- **Images:** share cards are HTML drawn in an off-screen WebView2 and captured at their exact size (no extra library; WebView2 is already there for the Rewind pages).
 - **MP3 repair:** TagLib# for tags + a small frame scanner in C# (see §10). Do not bundle ffmpeg.
 - **OCR (Spotify screenshots):** `Windows.Media.Ocr` through the Windows SDK projection.
 
@@ -148,7 +148,7 @@ Sections (each a full-screen "story" page in the app, also exportable):
 Data quality notes (genre missing, estimated months) appear as small footnotes, never as errors.
 
 ### Share images
-SkiaSharp-rendered PNGs, story size 1080×1920 plus a square 1080×1080 variant: summary card, top songs, top artists, top genres, by-month. "Save all" exports to a folder; "Copy" puts one on the clipboard.
+PNGs, story size 1080×1920 plus a square 1080×1080 variant: summary card, top songs, top artists, top genres, by-month. "Save all" exports to a folder; "Copy" puts one on the clipboard. Built 12/13/2026: Rewind → Share opens a panel of the cards in either size; Save all writes both sizes to `Pictures\Rewound\Rewind {year}`. The cards are `Web/share.*`, drawn in a web view in a small window far off screen and captured through the DevTools protocol (`Emulation.setDeviceMetricsOverride` at scale 1, then `Page.captureScreenshot`), so they come out at 1080 px wide whatever the screen scaling. They show the profile name, the year and music only, and respect exclusions.
 
 ### Rewound playlists (pushed to iTunes → synced to the phone)
 Turn Wrapped results into real playlists the user can play on their phone.

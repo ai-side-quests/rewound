@@ -2,6 +2,30 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf">
+    <UserControl.Resources>
+        <DataTemplate x:Key="FormatButton">
+            <RadioButton IsChecked="{Binding IsSelected, Mode=TwoWay}" Content="{Binding Label}" Margin="0,0,24,0"/>
+        </DataTemplate>
+        <!-- A share image: its picture, its name and Copy. -->
+        <DataTemplate x:Key="ShareCard">
+            <StackPanel Margin="8,8,8,14">
+                <Border BorderBrush="{DynamicResource Border}" BorderThickness="1" HorizontalAlignment="Left">
+                    <Image Source="{Binding Image}" Width="{Binding ThumbWidth}" Height="{Binding ThumbHeight}"
+                           RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="{Binding Title}"/>
+                </Border>
+                <DockPanel Margin="2,8,2,0" Width="{Binding ThumbWidth}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Command="{Binding CopyCommand}"
+                            ToolTip="Copy this image, to paste it into a message or a post">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE8C8;" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Copy"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
     <Grid Margin="32,24,24,12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -17,6 +41,13 @@
                         ToolTip="Next year's Rewind compares with this one">
                     <TextBlock Text="{Binding FinalizedText}"/>
                 </Border>
+                <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding OpenShareCommand}"
+                        ToolTip="Images of your Rewind for a story or a post">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE72D;" Margin="0,0,8,0"/>
+                        <TextBlock Text="Share"/>
+                    </StackPanel>
+                </Button>
                 <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding RefreshCommand}"
                         ToolTip="Count again from your snapshots">
                     <StackPanel Orientation="Horizontal">
@@ -71,6 +102,43 @@
         <!-- The story pages. The composition control draws inside the window, so dialogs and menus show over it. -->
         <Grid Grid.Row="2">
             <wv2:WebView2CompositionControl x:Name="Web" Visibility="Hidden"/>
+            <!-- Share images, in place of the story pages while open. -->
+            <Border x:Name="SharePane" Style="{StaticResource Card}" Padding="0" Margin="0,0,8,0" DataContext="{Binding Share}"
+                    Visibility="{Binding IsOpen, Converter={StaticResource Visible}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="24,20,24,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,0,0,0">
+                            <Button Style="{StaticResource PrimaryButton}" Command="{Binding SaveAllCommand}" Margin="0,0,8,0"
+                                    ToolTip="Every image, story and square, saved in Pictures\Rewound">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE74E;" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Save all"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource SecondaryButton}" Command="{Binding CloseCommand}" Content="Back to your Rewind"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Share your Rewind"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"
+                                       Text="Images for a story or a post. Copy one to paste it anywhere, or save them all, in both sizes, to your Pictures folder."/>
+                            <ItemsControl ItemsSource="{Binding Formats}" ItemTemplate="{StaticResource FormatButton}" Focusable="False" Margin="0,14,0,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding Note}" TextWrapping="Wrap" Margin="24,4,24,8"
+                               Visibility="{Binding HasNote, Converter={StaticResource Visible}}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource ShareCard}" Margin="16,0,16,12" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
             <Border x:Name="NoRuntime" Style="{StaticResource PageCard}" VerticalAlignment="Top" Margin="0,0,8,0" Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock Style="{StaticResource CardTitle}" Text="The Rewind pages need Microsoft Edge WebView2"/>

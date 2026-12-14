@@ -1,0 +1,150 @@
+/* Share images: one card at a time, drawn at its exact pixel size (1080 x 1920 for a story, 1080 x 1080 for a
+   square) and captured as a PNG. Same look as the Rewind pages: dark, with bright glows. Sizes are in pixels on
+   purpose; the card never changes size. */
+
+:root {
+  --pink: #ff4f8b; --violet: #8b5cf6; --green: #1ed760; --amber: #ffb020; --cyan: #22d3ee;
+  --ink: #f6f5fb; --ink2: rgba(246, 245, 251, .74); --ink3: rgba(246, 245, 251, .52);
+  --line: rgba(255, 255, 255, .13);
+  --font: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #000; }
+body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+.card {
+  position: relative; overflow: hidden; display: flex; flex-direction: column;
+  width: 1080px; padding: 96px 88px 72px;
+}
+.card.story { height: 1920px; padding-top: 150px; padding-bottom: 96px; }
+.card.square { height: 1080px; padding: 72px 76px 56px; }
+.card > * { position: relative; }
+
+/* Moods: a dark base and two glows; --hl is the card's highlight color. */
+.m-hero {
+  --hl: var(--green);
+  background:
+    radial-gradient(circle at 15% 18%, var(--pink) 0, transparent 46%),
+    radial-gradient(circle at 88% 34%, var(--violet) 0, transparent 50%),
+    radial-gradient(circle at 50% 108%, var(--green) 0, transparent 52%), #1b1030;
+}
+.m-pink   { --hl: var(--pink);  background: radial-gradient(circle at 0% 0%, rgba(255, 79, 139, .6) 0, transparent 52%), radial-gradient(circle at 100% 100%, rgba(139, 92, 246, .5) 0, transparent 56%), #1d0a1a; }
+.m-green  { --hl: var(--green); background: radial-gradient(circle at 100% 0%, rgba(30, 215, 96, .45) 0, transparent 52%), radial-gradient(circle at 0% 100%, rgba(34, 211, 238, .35) 0, transparent 56%), #071a12; }
+.m-cyan   { --hl: var(--cyan);  background: radial-gradient(circle at 0% 0%, rgba(34, 211, 238, .45) 0, transparent 52%), radial-gradient(circle at 100% 100%, rgba(139, 92, 246, .45) 0, transparent 56%), #061821; }
+.m-amber  { --hl: var(--amber); background: radial-gradient(circle at 100% 0%, rgba(255, 176, 32, .48) 0, transparent 52%), radial-gradient(circle at 0% 100%, rgba(255, 79, 139, .38) 0, transparent 56%), #1f1206; }
+
+/* The rewind mark, faint, in the corner. */
+.mark { position: absolute !important; right: 0; bottom: 0; width: 360px; opacity: .07; }
+.square .mark { width: 260px; }
+.mark path { fill: #fff; }
+
+/* ---- type ---- */
+.kicker { margin: 0 0 14px; font-size: 30px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--hl); }
+.m-hero .kicker { color: var(--ink); opacity: .9; }
+h1, h2 { margin: 0; font-weight: 800; line-height: 1.02; }
+h1 { font-size: 136px; letter-spacing: -4px; }
+h2 { font-size: 96px; letter-spacing: -3px; }
+.square .kicker { font-size: 24px; margin-bottom: 10px; }
+.square h1 { font-size: 92px; letter-spacing: -3px; }
+.square h2 { font-size: 72px; letter-spacing: -2px; }
+.sub { margin: 20px 0 0; font-size: 32px; color: var(--ink2); }
+.square .sub { margin-top: 12px; font-size: 26px; }
+.badge {
+  display: inline-block; margin-top: 30px; padding: 10px 24px; border-radius: 999px; background: rgba(0, 0, 0, .35);
+  font-size: 26px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+}
+.square .badge { margin-top: 18px; padding: 7px 18px; font-size: 20px; }
+.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- figures ---- */
+.figs { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; margin-top: 64px; }
+.square .figs { grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 44px; }
+.fig { padding: 28px 32px; border-radius: 28px; background: rgba(255, 255, 255, .08); border: 2px solid var(--line); min-width: 0; }
+.fig b { display: block; font-size: 76px; font-weight: 800; letter-spacing: -2px; line-height: 1.05; }
+.fig span { font-size: 28px; color: var(--ink2); }
+.square .fig { padding: 18px 20px; border-radius: 20px; }
+.square .fig b { font-size: 48px; letter-spacing: -1px; }
+.square .fig span { font-size: 21px; }
+
+/* ---- two short lists side by side (summary) ---- */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 64px; }
+.square .pair { gap: 36px; margin-top: 44px; }
+.pair h3 { margin: 0 0 14px; font-size: 26px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: var(--ink2); }
+.pair ol { margin: 0; padding: 0; list-style: none; }
+.pair li { display: flex; gap: 14px; align-items: baseline; padding: 10px 0; font-size: 34px; font-weight: 650; min-width: 0; }
+.pair li b { flex: none; width: 36px; color: var(--hl); font-weight: 800; }
+.pair li span { min-width: 0; }
+.square .pair h3 { font-size: 20px; margin-bottom: 8px; }
+.square .pair li { font-size: 30px; padding: 8px 0; gap: 12px; }
+.square .pair li b { width: 30px; }
+
+/* ---- ranked rows ---- */
+.rows { margin-top: 56px; }
+.square .rows { margin-top: 34px; }
+.row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 24px; align-items: center; padding: 16px 0; border-top: 2px solid var(--line); }
+.row:first-child { border-top: none; }
+.rk { font-size: 44px; font-weight: 800; color: var(--ink3); text-align: center; font-variant-numeric: tabular-nums; }
+.rk.one { color: var(--hl); }
+.t { font-size: 42px; font-weight: 700; letter-spacing: -.5px; }
+.s { margin-top: 2px; font-size: 29px; color: var(--ink2); }
+.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.n b { display: block; font-size: 40px; font-weight: 800; }
+.n span { font-size: 24px; color: var(--ink2); }
+/* Five genres on a story card: bigger, so they fill it. */
+.story .roomy { margin-top: 80px; }
+.story .roomy .row { padding: 34px 0; }
+.story .roomy .t { font-size: 56px; letter-spacing: -1px; }
+.story .roomy .s { font-size: 32px; }
+.story .roomy .n b { font-size: 50px; }
+.story .roomy .rk { font-size: 54px; }
+.story .roomy .bar { height: 12px; border-radius: 6px; margin-top: 18px; }
+.bar { height: 8px; border-radius: 4px; background: var(--hl); margin-top: 12px; opacity: .9; }
+.square .row { grid-template-columns: 60px minmax(0, 1fr) auto; gap: 18px; padding: 15px 0; }
+.square .rk { font-size: 36px; }
+.square .t { font-size: 36px; }
+.square .s { font-size: 25px; }
+.square .n b { font-size: 34px; }
+.square .n span { font-size: 21px; }
+
+/* The #1, bigger, across the top. */
+.lead {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 32px; align-items: center; margin-bottom: 16px;
+  padding: 36px 40px; border-radius: 32px; background: rgba(255, 255, 255, .09); border: 2px solid var(--line);
+}
+.lead .rk { font-size: 110px; line-height: 1; color: var(--hl); min-width: 80px; }
+.lead .t { font-size: 64px; font-weight: 800; letter-spacing: -1.5px; }
+.lead .s { font-size: 32px; }
+.lead .n b { font-size: 54px; }
+.lead .n span { font-size: 26px; }
+.square .lead { padding: 24px 30px; gap: 24px; border-radius: 24px; margin-bottom: 8px; }
+.square .lead .rk { font-size: 80px; min-width: 60px; }
+.square .lead .t { font-size: 50px; }
+.square .lead .s { font-size: 26px; }
+.square .lead .n b { font-size: 44px; }
+
+/* ---- the months chart: one series, the tallest column labeled ---- */
+.chart { flex: 1; display: flex; flex-direction: column; margin-top: 64px; min-height: 0; }
+.square .chart { margin-top: 36px; }
+.cols { flex: 1; display: grid; grid-template-columns: repeat(12, 1fr); align-items: end; gap: 0; border-bottom: 3px solid rgba(255, 255, 255, .3); position: relative; }
+.gridline { position: absolute; left: 0; right: 0; height: 2px; background: var(--line); }
+.col { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.col i { display: block; width: 46px; border-radius: 8px 8px 0 0; background: var(--hl); }
+.col i.dim { opacity: .45; }
+.col em { position: absolute; font-style: normal; font-size: 30px; font-weight: 800; white-space: nowrap; }
+.months { display: grid; grid-template-columns: repeat(12, 1fr); padding-top: 16px; }
+.months span { text-align: center; font-size: 26px; color: var(--ink2); }
+.square .col i { width: 36px; }
+.square .col em { font-size: 24px; }
+.square .months span { font-size: 21px; }
+
+.fine { margin-top: 24px; font-size: 24px; color: var(--ink3); }
+.square .fine { margin-top: 14px; font-size: 19px; }
+
+/* ---- footer ---- */
+.foot { display: flex; align-items: center; gap: 16px; margin-top: auto; padding-top: 40px; font-size: 28px; color: var(--ink2); }
+.foot svg { width: 52px; height: 30px; }
+.foot svg path { fill: var(--ink); }
+.foot b { color: var(--ink); font-weight: 750; letter-spacing: .5px; }
+.square .foot { padding-top: 24px; font-size: 22px; gap: 12px; }
+.square .foot svg { width: 40px; height: 23px; }

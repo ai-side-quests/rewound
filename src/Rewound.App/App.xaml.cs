@@ -15,7 +15,9 @@ namespace Rewound.App;
 /// --data &lt;folder&gt;, --settings &lt;file&gt;, --page &lt;name&gt;, --theme &lt;name&gt;, --screenshot &lt;png&gt; (save
 /// a picture of the window and close; the window opens off screen and never takes the focus), --story &lt;ids|all&gt;
 /// (with --page rewind: one picture per story page, named after the page), --step &lt;name&gt; (a setup step),
-/// --size &lt;W&gt;x&lt;H&gt; (the screenshot window's size), --scroll end (the page scrolled to its end).
+/// --size &lt;W&gt;x&lt;H&gt; (the screenshot window's size), --scroll end (the page scrolled to its end),
+/// --share &lt;folder&gt; (with --page rewind: every share image, both sizes, saved in the folder),
+/// --share-panel story|square (with --page rewind: the share panel open).
 /// --tray: started with Windows; in tray mode the window stays hidden until the tray icon is clicked.
 /// </summary>
 public partial class App : Application
@@ -86,7 +88,7 @@ public partial class App : Application
             window.Show();
             main.Status.Start();
             RewindView.Still = true;
-            _ = SaveScreenshot(window, main, screenshot, Option("--story"), Option("--scroll") == "end");
+            _ = SaveScreenshot(window, main, screenshot, Option("--story"), Option("--scroll") == "end", Option("--share"), Option("--share-panel"));
             return;
         }
 
@@ -230,13 +232,32 @@ public partial class App : Application
     }
 
     /// <summary>Waits for the page to settle (data loads, status probes), then saves the window's content as a PNG.</summary>
-    static async Task SaveScreenshot(Window window, MainViewModel main, string file, string? story, bool scrollToEnd)
+    static async Task SaveScreenshot(Window window, MainViewModel main, string file, string? story, bool scrollToEnd, string? share, string? sharePanel = null)
     {
         await Task.Delay(TimeSpan.FromSeconds(4));
         if (RewindView.Current is { } rewind) await Task.WhenAny(rewind.FirstShow, Task.Delay(TimeSpan.FromSeconds(20)));
         if (scrollToEnd && FindScroller(window) is { } scroller) scroller.ScrollToEnd();
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+
+        if (sharePanel != null && main.CurrentPage is RewindViewModel { Report: not null } shareVm)
+        {
+            var format = sharePanel == "square" ? ShareFormat.Square : ShareFormat.Story;
+            shareVm.Share.Formats.First(f => f.Value == format).IsSelected = true;
+            shareVm.OpenShareCommand.Execute(null);
+            for (int i = 0; i < 300 && (shareVm.Share.IsDrawing || shareVm.Share.Cards.Count == 0); i++) await Task.Delay(100);
+            await Task.Delay(500);
+        }
+
+        if (share != null && main.CurrentPage is RewindViewModel { Report: { } report })
+        {
+            Directory.CreateDirectory(share);
+            using var renderer = new ShareRenderer();
+            foreach (var format in Enum.GetValues<ShareFormat>())
+                foreach (var card in ShareRenderer.Cards)
+                    if (await renderer.Render(report, card.Id, format) is { } png)
+                        await File.WriteAllBytesAsync(Path.Combine(share, $"{card.Id}-{format.ToString().ToLowerInvariant()}.png"), png);
+        }
 
         if (story != null && RewindView.Current is { } view && main.CurrentPage is RewindViewModel vm)
         {

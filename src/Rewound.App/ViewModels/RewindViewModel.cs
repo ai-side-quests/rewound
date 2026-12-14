@@ -30,6 +30,7 @@ public sealed partial class RewindViewModel : PageViewModel
         _themes = themes;
         Dialogs = dialogs;
         PageMessage = Message("Rewinding your year…", null);
+        Share = new SharePanel((text, tone, file) => { SavedFile = file ?? ""; Banner(text, tone); });
         themes.Changed += (_, _) => ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -37,16 +38,19 @@ public sealed partial class RewindViewModel : PageViewModel
 
     public Dialogs Dialogs { get; }
 
+    /// <summary>Share images, shown over the story pages.</summary>
+    public SharePanel Share { get; }
+
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(PreviousYearCommand), nameof(NextYearCommand))]
     public partial int Year { get; set; } = DateTime.Now.Year;
 
     [ObservableProperty] public partial string Caption { get; set; } = "Your year in music, one page at a time.";
     [ObservableProperty] public partial string FinalizedText { get; set; } = "";
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(SaveCommand), nameof(FinalizeCommand), nameof(PreviousYearCommand), nameof(NextYearCommand))]
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(SaveCommand), nameof(FinalizeCommand), nameof(PreviousYearCommand), nameof(NextYearCommand), nameof(OpenShareCommand))]
     public partial bool IsBuilding { get; set; }
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(FinalizeCommand))]
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(FinalizeCommand), nameof(OpenShareCommand))]
     public partial bool HasReport { get; set; }
 
     [ObservableProperty] public partial string BannerText { get; set; } = "";
@@ -73,6 +77,9 @@ public sealed partial class RewindViewModel : PageViewModel
 
     /// <summary>Goes to another page of the window (Ctrl+1 to Ctrl+7 pressed inside the story pages).</summary>
     public Action<Page>? GoTo { get; set; }
+
+    /// <summary>The Rewind on screen, if one is built.</summary>
+    public WrappedReport? Report => _report;
 
     public string ThemeMessage(bool motion) => JsonSerializer.Serialize(_themes.WebTheme(motion));
 
@@ -111,6 +118,7 @@ public sealed partial class RewindViewModel : PageViewModel
                 _report = null;
                 _builtFor = null;
                 HasReport = false;
+                if (Share.IsOpen) Share.CloseCommand.Execute(null);
                 Caption = "Your year in music, one page at a time.";
                 FinalizedText = "";
                 Show(Message("Nothing to rewind yet",
@@ -127,6 +135,7 @@ public sealed partial class RewindViewModel : PageViewModel
             Caption = $"Your {report.Year}{(sofar ? " so far" : "")}, from your snapshots up to {report.Period.EndSnapshotAt.LocalDateTime:MM/dd/yyyy}.";
             FinalizedText = finalized is { } f ? $"Finalized {f.LocalDateTime:MM/dd/yyyy}" : "";
             Show(JsonSerializer.Serialize(new { type = "report", page = PageId, report }, Compact));
+            if (Share.IsOpen) Share.Open(report);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or Microsoft.Data.Sqlite.SqliteException)
         {
@@ -250,6 +259,12 @@ public sealed partial class RewindViewModel : PageViewModel
     }
 
     bool CanUse() => HasReport && !IsBuilding;
+
+    [RelayCommand(CanExecute = nameof(CanUse))]
+    void OpenShare()
+    {
+        if (_report is { } report) Share.Open(report);
+    }
 
     [RelayCommand] void ShowSaved() => Shell.Reveal(SavedFile);
     [RelayCommand] void DismissBanner() => BannerText = "";

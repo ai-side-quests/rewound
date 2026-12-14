@@ -136,6 +136,19 @@ Soft variants are the base color at about 12–20% opacity (about 15% in dark th
   and keyboard focus, the tallest one labeled.
 - Story pages can be checked in a browser too: `window.rewind.handle({type: "report", report})` when there's no host.
 
+### Share images
+
+- **Share** on the Rewind page opens a panel in place of the story pages: Story (1080 × 1920) / Square (1080 × 1080)
+  radio buttons, thumbnails of the five cards (Summary, Top songs, Top artists, Top genres, By month) each with
+  "Copy", then **Save all** (both sizes, to `Pictures\Rewound\Rewind {year}`, then a banner with "Show in folder")
+  and **Back to your Rewind**. Leaving the page closes it.
+- The cards are `Web/share.{html,css,js}`, served under `share.rewound.example` to a WebView2 in a small window far
+  off screen (never shown, never focused). The app sends `card` (card, format, report); the page answers `drawn`.
+  The app sets the device metrics to the card's size at scale 1 and captures with `Page.captureScreenshot`.
+- Copy puts both a PNG and a bitmap on the clipboard. Images are drawn when the panel opens, kept until the Rewind
+  changes.
+- Screenshot mode: `--share <folder>` saves every card in both sizes; `--share-panel story|square` shows the panel.
+
 ## Settings page
 
 Saved as each change is made (no Save button; typed text saves after a short pause). One card per group, then
@@ -163,7 +176,7 @@ settings stay in the profile's database (SPEC §4).
 | Page | Key | What |
 |---|---|---|
 | Home | Ctrl+1 | This year so far, the phone/iTunes state, last snapshot, and "Take a snapshot". |
-| Rewind | Ctrl+2 | The year's story pages (WebView2), year arrows, Refresh, Save a copy, Finalize year. |
+| Rewind | Ctrl+2 | The year's story pages (WebView2), year arrows, Share (images), Refresh, Save a copy, Finalize year. |
 | Snapshots | Ctrl+3 | Take a snapshot (job pattern) and the history list. |
 | Library health | Ctrl+4 | "Check my library" (job pattern; read only), then the last check's results: when it ran and what it covered, and a card per kind of problem (damaged MP3s, missing files, songs the iPhone can't play, purchases not downloaded, missing details) with a count pill, what to do, and the songs (first 8, then "Show all"). A file that exists has "Show in folder". The damaged MP3s card has "Repair these files…": a dry run of each repair (rows in Results), a confirm dialog, then the repair. Last, "Plays iTunes can't see" (from the latest snapshot, shown whether or not the library was checked): songs whose iPhone copy isn't linked to iTunes', each with "iTunes X → Y" or why it's held back; "Raise these play counts…" runs a dry run in iTunes, asks, then raises them. |
 | Playlists | Ctrl+5 | Rewound's own iTunes playlists for this year (job pattern). "Update my playlists" runs a dry run in iTunes (rows in Results), a confirm dialog, then makes or refreshes them. A card per playlist: its name, a status pill (Not made yet / In iTunes, updated MM/DD/YYYY / Renamed or Deleted in iTunes), an on/off switch, what it is and how many songs, the first 5 songs then "Show all", songs left out because iTunes doesn't have them, and "Recreate" for one renamed or deleted in iTunes. A banner when the year is finalized (its playlists are frozen). |
