@@ -68,6 +68,15 @@ public sealed class PhoneConnection : IDisposable
         return written;
     }
 
+    /// <summary>A file's or folder's attributes (st_size, st_mtime in ns, st_ifmt...), or null if it doesn't exist.</summary>
+    public Dictionary<string, string>? FileInfo(string path) => _afc.GetFileInfo(path);
+
+    /// <summary>A whole file from the phone's media file system, or null if it doesn't exist.</summary>
+    public byte[]? ReadFile(string path) => _afc.ReadFile(path);
+
+    /// <summary>The names in a folder on the phone's media file system, or null if it doesn't exist.</summary>
+    public List<string>? ListFolder(string path) => _afc.ReadDirectory(path);
+
     public void Dispose()
     {
         _afc.Dispose();

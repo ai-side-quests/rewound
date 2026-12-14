@@ -5,7 +5,7 @@ namespace Rewound.Device;
 
 /// <summary>
 /// Apple File Conduit (com.apple.afc): the phone's media file system. READ-ONLY by design:
-/// this class only implements file info, open-for-reading, read and close. There is no write path.
+/// this class only implements file info, folder listing, open-for-reading, read and close. There is no write path.
 /// </summary>
 public sealed class AfcClient(Stream stream) : IDisposable
 {
@@ -13,7 +13,7 @@ public sealed class AfcClient(Stream stream) : IDisposable
     const int HeaderSize = 40;
     const int ChunkSize = 1 << 20;
 
-    const ulong OpStatus = 0x01, OpData = 0x02, OpGetFileInfo = 0x0A,
+    const ulong OpStatus = 0x01, OpData = 0x02, OpReadDirectory = 0x03, OpGetFileInfo = 0x0A,
                 OpFileOpen = 0x0D, OpFileOpenResult = 0x0E, OpFileRead = 0x0F, OpFileClose = 0x14;
     const ulong ModeReadOnly = 1;
     const ulong ErrObjectNotFound = 8;
@@ -34,6 +34,19 @@ public sealed class AfcClient(Stream stream) : IDisposable
         var info = new Dictionary<string, string>();
         for (int i = 0; i + 1 < parts.Length; i += 2) info[parts[i]] = parts[i + 1];
         return info;
+    }
+
+    /// <summary>The names in a folder (without "." and ".."), or null if it doesn't exist.</summary>
+    public List<string>? ReadDirectory(string path)
+    {
+        var (op, data) = Send(OpReadDirectory, PathBytes(path));
+        if (op == OpStatus)
+        {
+            ulong code = BinaryPrimitives.ReadUInt64LittleEndian(data);
+            if (code == ErrObjectNotFound) return null;
+            throw new IOException($"Couldn't list {path} (AFC error {code}).");
+        }
+        return Encoding.UTF8.GetString(data).Split('\0', StringSplitOptions.RemoveEmptyEntries).Where(n => n is not ("." or "..")).ToList();
     }
 
     /// <summary>Reads a whole file into memory, or returns null if it doesn't exist.</summary>

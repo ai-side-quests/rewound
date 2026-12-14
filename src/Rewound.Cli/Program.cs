@@ -431,11 +431,67 @@ public static class Program
 
     static int PhoneTest(RewoundStore store, Args args)
     {
-        string outDir = args.Next() ?? throw new ArgumentException("Usage: rewound phone-test <output folder>");
+        string? watch = args.Option("--watch-files");
+        string outDir = watch != null ? "" : args.Next() ?? throw new ArgumentException("Usage: rewound phone-test <output folder> | --watch-files <seconds>");
         var device = PhoneLinker.Connected(store).FirstOrDefault()?.Device ?? throw new IOException("No phone connected.");
         using var phone = PhoneConnection.Open(device);
+        if (watch != null) return WatchPhone(phone, int.Parse(watch));
+        if (args.Option("--copy-file") is { } phonePath)
+        {
+            // Diagnostic, read only: one file from the phone's media file system into the output folder.
+            var bytes = phone.ReadFile(phonePath) ?? throw new IOException($"The phone has no {phonePath}.");
+            Directory.CreateDirectory(outDir);
+            File.WriteAllBytes(Path.Combine(outDir, Path.GetFileName(phonePath)), bytes);
+            Console.WriteLine($"Copied {phonePath} ({bytes.Length:N0} bytes) to {outDir}.");
+            return 0;
+        }
         var files = phone.PullMusicDatabase(new DirectoryInfo(outDir));
         Console.WriteLine($"\"{phone.Name}\" (iOS {phone.IosVersion}): copied {files.Sum(f => f.Length):N0} bytes to {outDir}.");
+        return 0;
+    }
+
+    /// <summary>
+    /// Diagnostic, read only: lists the phone's media file system (the top, and iTunes_Control two levels down) every
+    /// two seconds and prints what appeared, went away or changed, to see what an iTunes sync touches.
+    /// </summary>
+    static int WatchPhone(PhoneConnection phone, int seconds)
+    {
+        Dictionary<string, string> Scan()
+        {
+            var state = new Dictionary<string, string>();
+            void Walk(string folder, int depth)
+            {
+                foreach (var name in phone.ListFolder(folder) ?? [])
+                {
+                    string path = folder == "/" ? "/" + name : folder + "/" + name;
+                    if (phone.FileInfo(path) is not { } info) continue;
+                    bool isFolder = info.GetValueOrDefault("st_ifmt") == "S_IFDIR";
+                    string mtime = long.TryParse(info.GetValueOrDefault("st_mtime"), out var ns)
+                        ? DateTimeOffset.FromUnixTimeMilliseconds(ns / 1_000_000).LocalDateTime.ToString("MM/dd/yyyy h:mm:ss tt") : "?";
+                    state[path] = isFolder ? $"folder, changed {mtime}" : $"{info.GetValueOrDefault("st_size")} bytes, changed {mtime}";
+                    if (isFolder && depth > 0) Walk(path, depth - 1);
+                }
+            }
+            Walk("/", 0);
+            Walk("/iTunes_Control", 2);
+            return state;
+        }
+
+        Console.WriteLine($"Watching \"{phone.Name}\" for {seconds} s, read only. Start a sync in iTunes now.");
+        var before = Scan();
+        Console.WriteLine($"{DateTime.Now:h:mm:ss tt}  {before.Count} files and folders.");
+        var end = DateTime.Now.AddSeconds(seconds);
+        while (DateTime.Now < end)
+        {
+            Thread.Sleep(2000);
+            var now = Scan();
+            string at = DateTime.Now.ToString("h:mm:ss tt");
+            foreach (var (path, what) in now)
+                if (!before.TryGetValue(path, out var old)) Console.WriteLine($"{at}  + {path}  ({what})");
+                else if (old != what) Console.WriteLine($"{at}  ~ {path}  ({what})");
+            foreach (var path in before.Keys.Where(p => !now.ContainsKey(p))) Console.WriteLine($"{at}  - {path}");
+            before = now;
+        }
         return 0;
     }
 
