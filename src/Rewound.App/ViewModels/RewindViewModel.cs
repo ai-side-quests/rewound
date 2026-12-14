@@ -135,7 +135,7 @@ public sealed partial class RewindViewModel : PageViewModel
             Caption = $"Your {report.Year}{(sofar ? " so far" : "")}, from your snapshots up to {report.Period.EndSnapshotAt.LocalDateTime:MM/dd/yyyy}.";
             FinalizedText = finalized is { } f ? $"Finalized {f.LocalDateTime:MM/dd/yyyy}" : "";
             Show(JsonSerializer.Serialize(new { type = "report", page = PageId, report }, Compact));
-            if (Share.IsOpen) Share.Open(report);
+            if (Share.IsOpen) OpenShare();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or Microsoft.Data.Sqlite.SqliteException)
         {
@@ -174,7 +174,7 @@ public sealed partial class RewindViewModel : PageViewModel
                     PageId = m.GetProperty("id").GetString();
                     break;
                 case "shortcut":
-                    if (int.TryParse(m.GetProperty("key").GetString(), out int n) && n is >= 1 and <= 8) GoTo?.Invoke((Page)(n - 1));
+                    if (int.TryParse(m.GetProperty("key").GetString(), out int n) && n is >= 1 and <= 9) GoTo?.Invoke((Page)(n - 1));
                     break;
                 case "pages":
                     PageIds = [.. m.GetProperty("ids").EnumerateArray().Select(x => x.GetString() ?? "")];
@@ -263,7 +263,9 @@ public sealed partial class RewindViewModel : PageViewModel
     [RelayCommand(CanExecute = nameof(CanUse))]
     void OpenShare()
     {
-        if (_report is { } report) Share.Open(report);
+        if (_report is { } report)
+            Share.Open("Share your Rewind", [.. ShareRenderer.Cards.Select(c => new ShareCardSpec(c.Id, c.Id, c.Title, report))],
+                report, $"Rewind {report.Year}");
     }
 
     [RelayCommand] void ShowSaved() => Shell.Reveal(SavedFile);

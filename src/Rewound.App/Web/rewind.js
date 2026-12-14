@@ -464,7 +464,7 @@
   $('next').addEventListener('click', () => show(index + 1));
   document.addEventListener('keydown', e => {
     // The window's page shortcuts (Ctrl+1 to Ctrl+8) work from in here too.
-    if (e.ctrlKey && !e.altKey && !e.shiftKey && /^[1-8]$/.test(e.key) && host) {
+    if (e.ctrlKey && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key) && host) {
       e.preventDefault();
       host.postMessage({ type: 'shortcut', key: e.key });
       return;

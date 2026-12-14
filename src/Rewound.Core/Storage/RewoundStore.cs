@@ -10,7 +10,7 @@ namespace Rewound.Core.Storage;
 public sealed class RewoundStore : IDisposable
 {
     public const string FileName = "rewound.db";
-    const int SchemaVersion = 3;
+    const int SchemaVersion = 4;
 
     readonly SqliteConnection _conn;
     SqliteTransaction? _tx;
@@ -54,6 +54,7 @@ public sealed class RewoundStore : IDisposable
         if (version < 1) CreateTables();
         if (version < 2) RenameLegacyLabels();
         if (version < 3) CreateRewoundPlaylistTable();
+        if (version < 4) CreateFriendTable();
         Exec($"PRAGMA user_version = {SchemaVersion}");
         tx.Commit();
         _tx = null;
@@ -103,6 +104,13 @@ public sealed class RewoundStore : IDisposable
             CREATE TABLE IF NOT EXISTS rewound_playlist(
                 kind TEXT NOT NULL, year INTEGER NOT NULL, name TEXT NOT NULL, itunes_pid TEXT, updated_at TEXT,
                 track_ids_json TEXT NOT NULL DEFAULT '[]', stopped TEXT, PRIMARY KEY (kind, year));
+            """);
+
+    // Version 4: friends' years to compare with (SPEC §8): share files and Spotify imports, one per name and year.
+    void CreateFriendTable() => Exec("""
+            CREATE TABLE IF NOT EXISTS friend(
+                id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE, year INTEGER NOT NULL, source TEXT NOT NULL,
+                added_at TEXT NOT NULL, share_json TEXT NOT NULL, UNIQUE(name, year));
             """);
 
     // The prototype was first called MyWrapped, then MyRewound. Version 2 renames the labels an import saved under
@@ -302,6 +310,26 @@ public sealed class RewoundStore : IDisposable
     /// <summary>Forgets a playlist, so the next update creates it again.</summary>
     public void ForgetRewoundPlaylist(string kind, int year) =>
         Exec("DELETE FROM rewound_playlist WHERE kind = $k AND year = $y", ("$k", kind), ("$y", year));
+
+    // ------------------------------------------------------------------ friends
+
+    /// <summary>Friends' years, by year then name (all years when <paramref name="year"/> is null).</summary>
+    public List<FriendRow> Friends(int? year = null) => Query(
+        "SELECT id, name, year, source, added_at, share_json FROM friend WHERE $y IS NULL OR year = $y ORDER BY year, name",
+        r => new FriendRow(r.GetInt64(0), r.GetString(1), r.GetInt32(2), r.GetString(3), AppleTime.FromDb(r.GetValue(4)) ?? default, r.GetString(5)),
+        ("$y", year));
+
+    /// <summary>Adds a friend's year, or replaces the one with the same name and year. Returns its id.</summary>
+    public long SaveFriend(string name, int year, string source, string shareJson)
+    {
+        Exec("""
+            INSERT INTO friend(name, year, source, added_at, share_json) VALUES ($n, $y, $s, $a, $j)
+            ON CONFLICT(name, year) DO UPDATE SET source = excluded.source, added_at = excluded.added_at, share_json = excluded.share_json
+            """, ("$n", name), ("$y", year), ("$s", source), ("$a", AppleTime.ToDb(DateTimeOffset.Now)), ("$j", shareJson));
+        return Query("SELECT id FROM friend WHERE name = $n AND year = $y", r => r.GetInt64(0), ("$n", name), ("$y", year))[0];
+    }
+
+    public bool RemoveFriend(long id) => Exec("DELETE FROM friend WHERE id = $i", ("$i", id)) > 0;
 
     // ------------------------------------------------------------------ exclusions
 

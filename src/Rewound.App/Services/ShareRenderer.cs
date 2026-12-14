@@ -10,7 +10,7 @@ namespace Rewound.App.Services;
 
 public enum ShareFormat { Story, Square }
 
-/// <summary>One share image: which card, its name in the app and in file names.</summary>
+/// <summary>A Rewind share image: which card, its name in the app and in file names.</summary>
 public sealed record ShareCardKind(string Id, string Title);
 
 /// <summary>
@@ -42,8 +42,9 @@ public sealed class ShareRenderer : IDisposable
     readonly SemaphoreSlim _one = new(1, 1);
     ShareFormat? _metrics;
 
-    /// <summary>The card as PNG bytes, or null when the report has nothing for it (no genres, say).</summary>
-    public async Task<byte[]?> Render(WrappedReport report, string card, ShareFormat format)
+    /// <summary>The card as PNG bytes, or null when there's nothing for it (no genres, say).</summary>
+    /// <param name="card">The kind of card in share.js: a Rewind card (with a report) or "pair" / "group" (with a comparison).</param>
+    public async Task<byte[]?> Render(string card, ShareFormat format, object data)
     {
         await _one.WaitAsync();
         try
@@ -60,7 +61,7 @@ public sealed class ShareRenderer : IDisposable
 
             _drawn = new(TaskCreationOptions.RunContinuationsAsynchronously);
             core.PostWebMessageAsJson(JsonSerializer.Serialize(
-                new { type = "card", card, format = format == ShareFormat.Story ? "story" : "square", report }, Compact));
+                new { type = "card", card, format = format == ShareFormat.Story ? "story" : "square", data }, Compact));
             if (await Task.WhenAny(_drawn.Task, Task.Delay(TimeSpan.FromSeconds(15))) != _drawn.Task)
                 throw new TimeoutException("The share image didn't finish drawing.");
             if (!_drawn.Task.Result) return null;

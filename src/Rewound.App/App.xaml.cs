@@ -17,7 +17,8 @@ namespace Rewound.App;
 /// (with --page rewind: one picture per story page, named after the page), --step &lt;name&gt; (a setup step),
 /// --size &lt;W&gt;x&lt;H&gt; (the screenshot window's size), --scroll end (the page scrolled to its end),
 /// --share &lt;folder&gt; (with --page rewind: every share image, both sizes, saved in the folder),
-/// --share-panel story|square (with --page rewind: the share panel open).
+/// --share-panel story|square (with --page rewind or friends: the share panel open).
+/// On the Friends page, --share saves the comparison cards the share panel draws.
 /// --tray: started with Windows; in tray mode the window stays hidden until the tray icon is clicked.
 /// </summary>
 public partial class App : Application
@@ -232,6 +233,20 @@ public partial class App : Application
     }
 
     /// <summary>Waits for the page to settle (data loads, status probes), then saves the window's content as a PNG.</summary>
+    static (SharePanel Panel, System.Windows.Input.ICommand Open)? SharePanelOf(PageViewModel? page) => page switch
+    {
+        RewindViewModel { Report: not null } r => (r.Share, r.OpenShareCommand),
+        FriendsViewModel f when f.OpenShareCommand.CanExecute(null) => (f.Share, f.OpenShareCommand),
+        _ => null,
+    };
+
+    static async Task OpenSharePanel(SharePanel panel, System.Windows.Input.ICommand open, ShareFormat format)
+    {
+        panel.Formats.First(f => f.Value == format).IsSelected = true;
+        open.Execute(null);
+        for (int i = 0; i < 300 && (panel.IsDrawing || panel.Cards.Count == 0); i++) await Task.Delay(100);
+    }
+
     static async Task SaveScreenshot(Window window, MainViewModel main, string file, string? story, bool scrollToEnd, string? share, string? sharePanel = null)
     {
         await Task.Delay(TimeSpan.FromSeconds(4));
@@ -240,13 +255,22 @@ public partial class App : Application
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
 
-        if (sharePanel != null && main.CurrentPage is RewindViewModel { Report: not null } shareVm)
+        if (sharePanel != null && SharePanelOf(main.CurrentPage) is var (panel, open))
         {
-            var format = sharePanel == "square" ? ShareFormat.Square : ShareFormat.Story;
-            shareVm.Share.Formats.First(f => f.Value == format).IsSelected = true;
-            shareVm.OpenShareCommand.Execute(null);
-            for (int i = 0; i < 300 && (shareVm.Share.IsDrawing || shareVm.Share.Cards.Count == 0); i++) await Task.Delay(100);
+            await OpenSharePanel(panel, open, sharePanel == "square" ? ShareFormat.Square : ShareFormat.Story);
             await Task.Delay(500);
+        }
+
+        if (share != null && main.CurrentPage is FriendsViewModel friends && friends.OpenShareCommand.CanExecute(null))
+        {
+            Directory.CreateDirectory(share);
+            foreach (var format in Enum.GetValues<ShareFormat>())
+            {
+                await OpenSharePanel(friends.Share, friends.OpenShareCommand, format);
+                foreach (var card in friends.Share.Cards)
+                    await File.WriteAllBytesAsync(Path.Combine(share, $"{card.Spec.Key}-{format.ToString().ToLowerInvariant()}.png"), card.Png);
+                friends.Share.CloseCommand.Execute(null);
+            }
         }
 
         if (share != null && main.CurrentPage is RewindViewModel { Report: { } report })
@@ -255,7 +279,7 @@ public partial class App : Application
             using var renderer = new ShareRenderer();
             foreach (var format in Enum.GetValues<ShareFormat>())
                 foreach (var card in ShareRenderer.Cards)
-                    if (await renderer.Render(report, card.Id, format) is { } png)
+                    if (await renderer.Render(card.Id, format, report) is { } png)
                         await File.WriteAllBytesAsync(Path.Combine(share, $"{card.Id}-{format.ToString().ToLowerInvariant()}.png"), png);
         }
 

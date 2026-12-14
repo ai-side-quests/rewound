@@ -56,6 +56,9 @@ public static class ExclusionKinds
 
 public sealed record ExclusionRow(string Kind, string Value);
 
+/// <summary>A friend's year to compare with: their share file (or Spotify import) as JSON.</summary>
+public sealed record FriendRow(long Id, string Name, int Year, string Source, DateTimeOffset AddedAt, string ShareJson);
+
 /// <summary>A playlist's members (track IDs) as seen in one snapshot, for playlist exclusions.</summary>
 public sealed record PlaylistSeenRow(long SnapshotId, string Side, string Name, IReadOnlyList<long> TrackIds);
 

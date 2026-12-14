@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Rewound.Core.Counting;
 using Rewound.Core.Diagnostics;
+using Rewound.Core.Friends;
 using Rewound.Core.Health;
 using Rewound.Core.Library;
 using Rewound.Core.Migration;
@@ -51,6 +52,14 @@ public static class Program
                                       MostObsessed, YearByMonth, NewDiscoveries, Comebacks, ForgottenFavorites,
                                       MostSkipped
           exclude list | add <artist|track|playlist> <value> | remove <kind> <value>
+          share-file [--year N] [--name <name>] [--out <file>]
+                                      Your year's highlights as a share file (Name 2026.rewound) to send to friends:
+                                      top 50s, totals and minutes by month; no library, paths or device IDs
+          friends [list] [--year N] | add <file|zip|folder> [--name <name>] [--year N] | remove <id>
+                                      Friends to compare with: their share file, or their Spotify data download
+                                      (the zip or its folder; --name says whose it is)
+          compare [--year N] [--with <name>]
+                                      You and your friends side by side: taste match, leaderboard, group anthem
           profile [--name <name>] [--count-source max|phone|itunes]
           diagnose [--out <zip>]      Diagnostic file: database layout and log, no personal data
 
@@ -86,13 +95,16 @@ public static class Program
                 "push-plays" => PushPlays(store, args),
                 "playlists" => Playlists(store, args),
                 "exclude" => Exclude(store, args),
+                "share-file" => ShareFileCommand(store, args),
+                "friends" => Friends(store, args),
+                "compare" => Compare(store, args),
                 "profile" => Profile(store, args),
                 "diagnose" => Diagnose(store, args),
                 "phone-test" => PhoneTest(store, args),
                 _ => Fail($"Unknown command \"{command}\". Run \"rewound help\" for the list."),
             };
         }
-        catch (Exception e) when (e is IOException or InvalidOperationException or ArgumentException or PhoneSchemaException
+        catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or ArgumentException or PhoneSchemaException
                                       or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
             AppLog.Error("Command failed.", e);
@@ -478,6 +490,89 @@ public static class Program
         if (action == "add") { store.AddExclusion(kind, value); Console.WriteLine($"Excluded {kind} \"{value}\"."); return 0; }
         if (action == "remove") { Console.WriteLine(store.RemoveExclusion(kind, value) ? "Removed." : "That wasn't excluded."); return 0; }
         return Fail($"Unknown exclude action \"{action}\".");
+    }
+
+    // ------------------------------------------------------------------ friends
+
+    static int ShareFileCommand(RewoundStore store, Args args)
+    {
+        var report = BuildReport(store, args);
+        string? name = args.Option("--name") ?? ProfileSettings.Name(store);
+        if (string.IsNullOrWhiteSpace(name)) return Fail("Say your name: rewound share-file --name <name> (or set it with rewound profile --name).");
+        var file = ShareFile.FromReport(report, name, Version);
+        string path = args.Option("--out") ?? Path.Combine(store.DataFolder, "exports", file.FileName());
+        file.Write(path);
+        Console.WriteLine($"Wrote {path}: {file.Name}'s {file.Year}, {file.TopSongs.Count} songs, {file.TopArtists.Count} artists. Send it to a friend.");
+        if (file.Note != null) Console.WriteLine(file.Note);
+        return 0;
+    }
+
+    static int Friends(RewoundStore store, Args args)
+    {
+        string action = args.Next() ?? "list";
+        int? year = args.Option("--year") is { } y ? int.Parse(y) : null;
+        switch (action)
+        {
+            case "list":
+                var friends = FriendList.Load(store, year);
+                if (friends.Count == 0) { Console.WriteLine("No friends yet: rewound friends add <their .rewound file or Spotify zip>."); return 0; }
+                foreach (var f in friends)
+                    Console.WriteLine($"  #{f.Id,-3} {f.File.Year}  {f.File.Name,-20} {(f.File.Source == ShareSources.Spotify ? "Spotify" : "Rewound"),-8} " +
+                                      $"{f.File.Totals.Minutes,9:N0} minutes  added {f.Row.AddedAt.LocalDateTime:MM/dd/yyyy}");
+                return 0;
+            case "add":
+                string path = args.Next() ?? throw new ArgumentException("Usage: rewound friends add <file|zip|folder> [--name <name>] [--year N]");
+                var file = FriendList.Read(path, args.Option("--name"), year, Version);
+                bool replacing = FriendList.Has(store, file.Name, file.Year);
+                long id = FriendList.Add(store, file);
+                Console.WriteLine($"{(replacing ? "Replaced" : "Added")} {file.Name}'s {file.Year} (#{id}, from {(file.Source == ShareSources.Spotify ? "Spotify" : "Rewound")}): " +
+                                  $"{file.Totals.Minutes:N0} minutes, {file.Totals.Plays:N0} plays, top artist {file.TopArtists.FirstOrDefault()?.Name ?? "none"}.");
+                return 0;
+            case "remove":
+                if (!long.TryParse(args.Next()?.TrimStart('#'), out long rid)) return Fail("Usage: rewound friends remove <id> (the # from rewound friends).");
+                Console.WriteLine(store.RemoveFriend(rid) ? "Removed." : $"There's no friend #{rid}.");
+                return 0;
+            default:
+                return Fail($"Unknown friends action \"{action}\".");
+        }
+    }
+
+    static int Compare(RewoundStore store, Args args)
+    {
+        var report = BuildReport(store, args);
+        var me = ShareFile.FromReport(report, ProfileSettings.Name(store) ?? "You", Version);
+        var friends = FriendList.Load(store, report.Year).Select(f => f.File).ToList();
+        if (friends.Count == 0) return Fail($"No friends for {report.Year} yet: rewound friends add <their .rewound file or Spotify zip>.");
+
+        if (args.Option("--with") is { } with)
+        {
+            var other = friends.FirstOrDefault(f => f.Name.Equals(with, StringComparison.CurrentCultureIgnoreCase))
+                        ?? throw new ArgumentException($"No friend called \"{with}\" in {report.Year}.");
+            var p = Comparison.Pair(me, other);
+            Console.WriteLine($"{p.A} and {p.B}: {p.MatchPercent}% taste match");
+            Console.WriteLine($"  Minutes: {p.A} {p.MinutesA:N0}, {p.B} {p.MinutesB:N0}{(p.MoreListening is { } more ? $" ({more} listened more)" : " (about the same)")}");
+            Console.WriteLine($"  #1 songs: {p.TopSongA?.Title ?? "none"} / {p.TopSongB?.Title ?? "none"}");
+            Console.WriteLine($"  #1 artists: {p.TopArtistA?.Name ?? "none"} / {p.TopArtistB?.Name ?? "none"}");
+            Console.WriteLine($"  Shared artists ({p.SharedArtists.Count}): {string.Join(", ", p.SharedArtists.Take(10))}");
+            Console.WriteLine($"  Shared songs ({p.SharedSongs.Count}): {string.Join(", ", p.SharedSongs.Take(10).Select(s => s.Title))}");
+            return 0;
+        }
+
+        var g = Comparison.Group([me, .. friends]);
+        Console.WriteLine($"{report.Year}: {g.Tops.Count} people");
+        Console.WriteLine("  Minutes: " + string.Join(", ", g.ByMinutes.Select(r => $"{r.Name} {r.Value:N0}")));
+        Console.WriteLine("  Songs:   " + string.Join(", ", g.BySongs.Select(r => $"{r.Name} {r.Value:N0}")));
+        Console.WriteLine("  Artists: " + string.Join(", ", g.ByArtists.Select(r => $"{r.Name} {r.Value:N0}")));
+        if (g.ArtistAnthem is { } aa) Console.WriteLine($"  Group anthem (artist): {aa.Title}, for {string.Join(", ", aa.People)}");
+        if (g.SongAnthem is { } sa) Console.WriteLine($"  Group anthem (song): {sa.Title} by {sa.Artist}, for {string.Join(", ", sa.People)}");
+        if (g.BestMatch is { } b) Console.WriteLine($"  Best match: {b.A} and {b.B}, {b.Percent}%");
+        if (g.MostUnique is { } u) Console.WriteLine($"  Most unique: {u.Name} (average match {u.AverageMatch}%)");
+        foreach (var t in g.Tops) Console.WriteLine($"  {t.Name}'s #1: {t.Song?.Title ?? "none"} / {t.Artist?.Name ?? "none"}");
+        if (g.SharedFavorites.Count > 0) Console.WriteLine("  Shared favorites: " + string.Join(", ", g.SharedFavorites.Take(10).Select(a => a.Title)));
+        Console.WriteLine("  Matches: " + string.Join(", ", g.Matches.Select(m => $"{m.A}–{m.B} {m.Percent}%")));
+        foreach (var f in friends.Where(f => f.Note != null)) Console.WriteLine($"  Note for {f.Name}: {f.Note}");
+        if (me.Note != null) Console.WriteLine($"  Note for you: {me.Note}");
+        return 0;
     }
 
     static int Profile(RewoundStore store, Args args)

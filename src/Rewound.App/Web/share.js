@@ -1,4 +1,4 @@
-// Share images. The app sends {type: "card", card, format, report}; this draws that one card at its exact size and
+// Share images. The app sends {type: "card", card, format, data}; this draws that one card at its exact size and
 // answers {type: "drawn", ok} once it's on screen, so the app can capture it. Library text always goes in as text.
 (() => {
   'use strict';
@@ -121,7 +121,59 @@
     },
   };
 
+  // ------------------------------------------------------------------ comparing with friends (data: {year, pair} or {year, group})
+
+  Object.assign(cards, {
+    pair(d, sq) {
+      const p = d.pair;
+      const side = (name, song, artist, minutes) => h('div', { class: 'side' },
+        h('h3', { class: 'ell' }, name),
+        h('p', { class: 'lbl' }, '#1 song'), h('div', { class: 'big ell' }, song ? song.title : '—'), song && h('div', { class: 's ell' }, song.artist),
+        h('p', { class: 'lbl' }, '#1 artist'), h('div', { class: 'big ell' }, artist ? artist.name : '—'),
+        h('p', { class: 'lbl' }, 'Minutes'), h('div', { class: 'big' }, N(minutes)));
+      const shared = p.sharedArtists.slice(0, sq ? 4 : 8);
+      return ['hero', [
+        h('p', { class: 'kicker' }, `Taste match · ${d.year}`),
+        h(sq ? 'h2' : 'h1', { class: 'ell2' }, `${p.a} & ${p.b}`),
+        h('div', { class: 'match' }, h('b', null, String(p.matchPercent), h('small', null, '%')), h('span', null, 'taste match')),
+        h('div', { class: 'duo' }, side(p.a, p.topSongA, p.topArtistA, p.minutesA), side(p.b, p.topSongB, p.topArtistB, p.minutesB)),
+        h('div', { class: 'both' },
+          h('h3', null, shared.length ? 'Both love' : 'No artists in common in their top 50s'),
+          shared.length > 0 && h('div', { class: 'chips' }, shared.map(a => h('span', { class: 'chip' }, a)))),
+      ]];
+    },
+
+    group(d, sq) {
+      const g = d.group;
+      const lead = g.byMinutes.slice(0, sq ? 5 : 10);
+      const max = Math.max(...lead.map(r => r.value), 1);
+      // A square card has room for the favorites only when the leaderboard is short.
+      const fav = g.sharedFavorites.slice(0, sq ? (lead.length <= 4 ? 6 : 0) : 8);
+      return ['green', [
+        h('p', { class: 'kicker' }, `The ${g.tops.length} of us · ${d.year}`),
+        h('h2', null, `Our ${d.year} in music`),
+        h('div', { class: 'rows' }, h('h3', { class: 'lbl' }, 'Minutes listened'), lead.map((r, k) => h('div', { class: 'row' },
+          h('div', { class: k === 0 ? 'rk one' : 'rk' }, String(k + 1)),
+          h('div', { style: { 'min-width': '0' } }, h('div', { class: 't ell' }, r.name),
+            h('div', { class: 'bar', style: { width: `${Math.max(3, r.value / max * 100)}%` } })),
+          h('div', { class: 'n' }, h('b', null, N(r.value)), h('span', null, 'minutes'))))),
+        h('div', { class: 'tiles2' },
+          g.artistAnthem && h('div', { class: 'tile2' }, h('p', { class: 'lbl' }, 'Group anthem'),
+            h('div', { class: 'big ell' }, g.artistAnthem.title), h('div', { class: 's' }, `In the top artists of ${g.artistAnthem.people.length} of ${g.tops.length}`)),
+          g.bestMatch && h('div', { class: 'tile2' }, h('p', { class: 'lbl' }, 'Best match'),
+            h('div', { class: 'big ell' }, `${g.bestMatch.a} & ${g.bestMatch.b}`), h('div', { class: 's' }, `${g.bestMatch.percent}% taste match`)),
+          !sq && g.mostUnique && h('div', { class: 'tile2' }, h('p', { class: 'lbl' }, 'Most unique taste'),
+            h('div', { class: 'big ell' }, g.mostUnique.name), h('div', { class: 's' }, `${g.mostUnique.averageMatch}% match on average`)),
+          !sq && g.songAnthem && h('div', { class: 'tile2' }, h('p', { class: 'lbl' }, 'Group anthem song'),
+            h('div', { class: 'big ell' }, g.songAnthem.title), h('div', { class: 's ell' }, g.songAnthem.artist || ''))),
+        fav.length > 0 && h('div', { class: 'both' }, h('h3', null, 'Shared favorites'), h('div', { class: 'chips' }, fav.map(a => h('span', { class: 'chip' }, a.title)))),
+      ]];
+    },
+  });
+
   // ------------------------------------------------------------------ building blocks
+
+  const footNote = d => d.period ? `${d.year}${soFar(d) ? ' so far' : ''}` : String(d.year);
 
   const soFar = r => new Date(r.period.to) < new Date(r.year, 11, 31);
 
@@ -157,7 +209,7 @@
 
   function draw(m) {
     const sq = m.format === 'square';
-    const made = cards[m.card] && cards[m.card](m.report, sq);
+    const made = cards[m.card] && cards[m.card](m.data, sq);
     const root = document.getElementById('card');
     if (!made) {
       root.replaceChildren();
@@ -165,7 +217,7 @@
     }
     const [mood, content] = made;
     const el = h('div', { class: `card ${sq ? 'square' : 'story'} m-${mood}` }, mark('mark', '0 0 86 48'), content,
-      h('div', { class: 'foot' }, mark(null, '0 0 96 60'), h('b', null, 'Rewound'), `${m.report.year}${soFar(m.report) ? ' so far' : ''}`));
+      h('div', { class: 'foot' }, mark(null, '0 0 96 60'), h('b', null, 'Rewound'), footNote(m.data)));
     root.replaceChildren(el);
     return true;
   }

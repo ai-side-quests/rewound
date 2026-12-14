@@ -57,6 +57,7 @@ public sealed partial class MainViewModel : ObservableObject
             [Page.Snapshots] = Snapshots,
             [Page.Health] = Health,
             [Page.Playlists] = Playlists,
+            [Page.Friends] = new FriendsViewModel(profile, Dialogs),
             [Page.Settings] = Settings,
             [Page.Changelog] = new ChangelogViewModel(),
             [Page.About] = new AboutViewModel(profile, settings),
@@ -71,12 +72,13 @@ public sealed partial class MainViewModel : ObservableObject
             new(Page.Snapshots, "Snapshots", Glyphs.Camera, "Ctrl+3", Go),
             new(Page.Health, "Library health", Glyphs.Health, "Ctrl+4", Go),
             new(Page.Playlists, "Playlists", Glyphs.Playlists, "Ctrl+5", Go),
+            new(Page.Friends, "Friends", Glyphs.Friends, "Ctrl+6", Go),
         ];
         OtherPages =
         [
-            new(Page.Settings, "Settings", Glyphs.Settings, "Ctrl+6", Go),
-            new(Page.Changelog, "Changelog", Glyphs.List, "Ctrl+7", Go) { HasDot = settings.Current.ChangelogSeen != AppInfo.Version },
-            new(Page.About, "About", Glyphs.Info, "Ctrl+8", Go),
+            new(Page.Settings, "Settings", Glyphs.Settings, "Ctrl+7", Go),
+            new(Page.Changelog, "Changelog", Glyphs.List, "Ctrl+8", Go) { HasDot = settings.Current.ChangelogSeen != AppInfo.Version },
+            new(Page.About, "About", Glyphs.Info, "Ctrl+9", Go),
         ];
 
         foreach (var job in Jobs)

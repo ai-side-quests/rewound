@@ -6,17 +6,19 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Rewound.App.Services;
 using Rewound.Core.Diagnostics;
-using Rewound.Core.Wrapped;
 
 namespace Rewound.App.ViewModels;
 
+/// <summary>A card to share: <paramref name="Card"/> is its kind in share.js, <paramref name="Data"/> what it shows.</summary>
+public sealed record ShareCardSpec(string Key, string Card, string Title, object Data);
+
 /// <summary>One share image in the panel: its picture, and Copy.</summary>
-public sealed partial class ShareCardItem(ShareCardKind kind, ShareFormat format, byte[] png, Action<ShareCardItem> copy) : ObservableObject
+public sealed partial class ShareCardItem(ShareCardSpec spec, ShareFormat format, byte[] png, Action<ShareCardItem> copy) : ObservableObject
 {
-    public ShareCardKind Kind { get; } = kind;
+    public ShareCardSpec Spec { get; } = spec;
     public ShareFormat Format { get; } = format;
     public byte[] Png { get; } = png;
-    public string Title => Kind.Title;
+    public string Title => Spec.Title;
     public BitmapSource Image { get; } = Load(png);
     public double ThumbWidth => Format == ShareFormat.Story ? 198 : 264;
     public double ThumbHeight => Format == ShareFormat.Story ? 352 : 264;
@@ -37,20 +39,22 @@ public sealed partial class ShareCardItem(ShareCardKind kind, ShareFormat format
 }
 
 /// <summary>
-/// Share images (SPEC §7), over the Rewind pages: the cards of the Rewind on screen as story (1080 x 1920) or square
-/// (1080 x 1080) PNGs. Copy puts one on the clipboard; Save all writes every card in both sizes to a folder in
-/// Pictures. Images are drawn when the panel opens and kept until the Rewind changes.
+/// Share images (SPEC §7, §8), in place of a page's content: its cards as story (1080 x 1920) or square (1080 x 1080)
+/// PNGs. Copy puts one on the clipboard; Save all writes every card in both sizes to a folder in Pictures\Rewound.
+/// Images are drawn when the panel opens and kept until what they show changes.
 /// </summary>
 public sealed partial class SharePanel : ObservableObject
 {
     readonly Action<string, string, string?> _banner;
-    readonly Dictionary<(string Card, ShareFormat Format), byte[]?> _made = [];
-    WrappedReport? _report;
+    readonly Dictionary<(string Key, ShareFormat Format), byte[]?> _made = [];
+    IReadOnlyList<ShareCardSpec> _specs = [];
+    object? _for;
+    string _folder = "Rewound";
     ShareRenderer? _renderer;
     ShareFormat _format = ShareFormat.Story;
     int _draws;
 
-    /// <param name="banner">Shows a message on the Rewind page: text, tone, and a file to show in its folder.</param>
+    /// <param name="banner">Shows a message on the page: text, tone, and a file to show in its folder.</param>
     public SharePanel(Action<string, string, string?> banner)
     {
         _banner = banner;
@@ -66,6 +70,7 @@ public sealed partial class SharePanel : ObservableObject
     public ObservableCollection<ShareCardItem> Cards { get; } = [];
 
     [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty] public partial string Heading { get; set; } = "Share";
 
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveAllCommand))]
     public partial bool IsDrawing { get; set; }
@@ -74,23 +79,28 @@ public sealed partial class SharePanel : ObservableObject
     public bool HasNote => Note.Length > 0;
     partial void OnNoteChanged(string value) => OnPropertyChanged(nameof(HasNote));
 
-    /// <summary>Where Save all puts them: Pictures\Rewound\Rewind {year}.</summary>
-    public static string Folder(int year) =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Rewound", $"Rewind {year}");
+    /// <summary>Where Save all puts them: Pictures\Rewound\{folder}.</summary>
+    public static string Folder(string folder) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Rewound", folder);
 
-    public void Open(WrappedReport report)
+    /// <param name="key">What the cards show; images already drawn are kept while it's the same object.</param>
+    /// <param name="folder">The folder in Pictures\Rewound for Save all, such as "Rewind 2026".</param>
+    public void Open(string heading, IReadOnlyList<ShareCardSpec> cards, object key, string folder)
     {
-        if (!ReferenceEquals(report, _report))
+        if (!ReferenceEquals(key, _for))
         {
-            _report = report;
+            _for = key;
             _made.Clear();
         }
+        Heading = heading;
+        _specs = cards;
+        _folder = folder;
         IsOpen = true;
         _ = Draw();
     }
 
     [RelayCommand]
-    void Close()
+    public void Close()
     {
         IsOpen = false;
         _draws++;   // a drawing under way stops showing
@@ -109,21 +119,21 @@ public sealed partial class SharePanel : ObservableObject
     /// <summary>Shows the cards in the chosen size, drawing the ones not made yet.</summary>
     async Task Draw()
     {
-        if (_report is not { } report) return;
         int draw = ++_draws;
         var format = _format;
+        var specs = _specs;
         Cards.Clear();
         IsDrawing = true;
         Note = "Making your images…";
         try
         {
-            foreach (var kind in ShareRenderer.Cards)
+            foreach (var spec in specs)
             {
-                var png = await Make(report, kind, format);
+                var png = await Make(spec, format);
                 if (draw != _draws) return;
-                if (png != null) Cards.Add(new ShareCardItem(kind, format, png, Copy));
+                if (png != null) Cards.Add(new ShareCardItem(spec, format, png, Copy));
             }
-            Note = Cards.Count == 0 ? "This Rewind has nothing to share yet." : "";
+            Note = Cards.Count == 0 ? "There's nothing to share yet." : "";
         }
         catch (Exception e) when (e is TimeoutException or COMException or InvalidOperationException or IOException or UnauthorizedAccessException
                                       or Microsoft.Web.WebView2.Core.WebView2RuntimeNotFoundException)
@@ -137,34 +147,33 @@ public sealed partial class SharePanel : ObservableObject
         }
     }
 
-    async Task<byte[]?> Make(WrappedReport report, ShareCardKind kind, ShareFormat format)
+    async Task<byte[]?> Make(ShareCardSpec spec, ShareFormat format)
     {
-        if (_made.TryGetValue((kind.Id, format), out var png)) return png;
+        if (_made.TryGetValue((spec.Key, format), out var png)) return png;
         _renderer ??= new ShareRenderer();
-        png = await _renderer.Render(report, kind.Id, format);
-        _made[(kind.Id, format)] = png;
+        png = await _renderer.Render(spec.Card, format, spec.Data);
+        _made[(spec.Key, format)] = png;
         return png;
     }
 
     [RelayCommand(CanExecute = nameof(CanSave))]
     async Task SaveAll()
     {
-        if (_report is not { } report) return;
         IsDrawing = true;
         Note = "Saving your images…";
         try
         {
-            string folder = Folder(report.Year);
+            string folder = Folder(_folder);
             Directory.CreateDirectory(folder);
             string? first = null;
             int saved = 0;
             foreach (var format in Enum.GetValues<ShareFormat>())
             {
                 int n = 0;
-                foreach (var kind in ShareRenderer.Cards)
+                foreach (var spec in _specs)
                 {
-                    if (await Make(report, kind, format) is not { } png) continue;
-                    string file = Path.Combine(folder, $"{++n} {kind.Title} ({(format == ShareFormat.Story ? "story" : "square")}).png");
+                    if (await Make(spec, format) is not { } png) continue;
+                    string file = Path.Combine(folder, $"{++n} {Safe(spec.Title)} ({(format == ShareFormat.Story ? "story" : "square")}).png");
                     await File.WriteAllBytesAsync(file, png);
                     first ??= file;
                     saved++;
@@ -181,6 +190,12 @@ public sealed partial class SharePanel : ObservableObject
         finally { IsDrawing = false; }
     }
     bool CanSave() => !IsDrawing;
+
+    static string Safe(string name)
+    {
+        var bad = Path.GetInvalidFileNameChars();
+        return new string([.. name.Select(c => bad.Contains(c) ? ' ' : c)]).Trim();
+    }
 
     void Copy(ShareCardItem card)
     {

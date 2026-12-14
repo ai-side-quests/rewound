@@ -186,6 +186,11 @@ Read this before implementing. Each item cost real time to discover.
   and Wrapped data (top genres, number of genres, minutes on top day, top-percentage stats).
   Extended streaming history has per-play timestamps and `skipped`.
 - Count a play at ≥ 30 s (common convention). Field names differ between the two formats; see SPEC §8.
+- File names seen: account data `StreamingHistory_music_N.json` (older downloads: `StreamingHistoryN.json`, which
+  also holds podcasts); extended history `Streaming_History_Audio_YYYY[-YYYY]_N.json` (older: `endsong_N.json`);
+  Wrapped `Wrapped2026.json` and similar. Rewound looks for any `topGenres` array in a Wrapped file rather than
+  relying on its exact shape, which changes from year to year.
+- Extended history entries for podcasts and audiobooks have a null `master_metadata_track_name`; skip them.
 
 ## 9. Reading the iPhone from C# (12/2026)
 

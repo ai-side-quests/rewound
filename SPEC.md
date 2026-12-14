@@ -183,6 +183,9 @@ Turn Wrapped results into real playlists the user can play on their phone.
 
 ### Share file
 "Export share file" → `Name 2027.rewound` (JSON, schema-versioned): name, year, totals, top 50 songs/artists/albums, top genres, monthly minutes, app version. **Highlights only — no library, no file paths, no device IDs.** Respects exclusions.
+- Built: `Rewound.Core/Friends/ShareFile.cs`. JSON is camelCase with `format: "rewound-share"` and `schema: 1`; reading refuses another format, a newer schema, a year outside 2000–2200 or a blank name, and trims what it keeps (text ≤ 200 characters, lists ≤ 50, no negatives, 12 months). Files over 2 MB are refused. In a first year, `note` says the top lists count only songs added that year.
+- Friends are stored in the profile's database (`friend` table, schema 4): one per name and year, the share file JSON kept as given. Up to 9 friends a year (10 people with you). Adding one with the same name and year asks before replacing it.
+- CLI: `share-file [--year] [--name] [--out]`, `friends [list] | add <path> [--name] [--year] | remove <id>`, `compare [--year] [--with <name>]`.
 
 ### Spotify friends
 - **Data download import (accurate):** accept the zip or folder from Spotify's *Download your data*.
@@ -190,13 +193,15 @@ Turn Wrapped results into real playlists the user can play on their phone.
   - Extended history: `Streaming_History_Audio_*.json` → `{ts, master_metadata_track_name, master_metadata_album_artist_name, master_metadata_album_album_name, ms_played, skipped}`.
   - Count a play when `ms_played >= 30000`. Filter to the chosen year. If a Wrapped JSON (top genres etc.) is present, use its genres.
   - Convert to the same share-file shape and treat like any other participant.
-- **Screenshot import (fallback):** read Wrapped slide screenshots with Windows' built-in OCR (`Windows.Media.Ocr`) to extract top 5 songs/artists and minutes. Mark as "approximate". Lower priority — build last.
+  - Built: `SpotifyImport.cs` reads a zip (in memory, 256 MB per file at most) or a folder, prefers extended history when both are present, skips entries with no track name (podcasts, audiobooks), and counts minutes from every music stream (plays from ≥ 30 s ones). Account data's `endTime` is read as UTC. The year defaults to the page's (or the latest year in the data, in the CLI). The person's name is asked for, since the data has none worth using.
+- **Screenshot import (fallback):** read Wrapped slide screenshots with Windows' built-in OCR (`Windows.Media.Ocr`) to extract top 5 songs/artists and minutes. Mark as "approximate". Lower priority — build last. *(Not built yet: moved to milestone 7.)*
 
 ### Comparison views
 - **One-on-one card:** taste match %, shared artists, who listened more, each person's #1.
 - **Group (2–10 people):** leaderboard (minutes, songs, artists), **group anthem** (artist/song appearing for the most people), **best match pair** + match grid, **most unique**, **everyone's #1** on one card, **shared favorites** (artists in ≥ half the group).
 - Taste match = cosine similarity of artist play-share vectors (weight 0.7) + song vectors (0.3), shown as %.
 - All views export as share images.
+- Built: `Comparison.cs`. Names are matched loosely: artists by their first-listed name (split on ` & `, ` x `, ` × `, ` / `, `,`, `;`), songs by title and that artist with "Remastered" suffixes dropped. "Who listened more" is left out when the two are within 5%. Most unique needs 3 or more people; an anthem needs 2 or more people to share it. The pair and group cards are share images too (`pair` and `group` in `share.js`), from the Friends page's Share button.
 
 ## 9. iTunes ⇄ iPhone: playlists and play counts
 

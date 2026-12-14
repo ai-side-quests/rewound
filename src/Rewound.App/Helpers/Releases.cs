@@ -7,6 +7,14 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.8.0", new DateOnly(2026, 12, 13), "Friends",
+        [
+            "A new Friends page (Ctrl+6) compares your year with up to 9 friends. Save your share file and send it however you like; it holds only your highlights (totals, top 50s, genres, minutes by month), never your library or anything about your PC or iPhone.",
+            "Add a friend's share file, or a friend's Spotify data: the zip (or folder) from Spotify's Download your data. Rewound reads it on this PC, counts a play at 30 seconds like Spotify, and turns it into the same highlights.",
+            "Each friend gets a taste match (mostly your artists, partly your songs), the artists you both love, the songs you both play and each of your #1s. With 3 or more of you there's a group card too: a minutes leaderboard, the group anthem, the best match, the most unique taste and your shared favorites.",
+            "Share on the Friends page makes images of all of it, for a story or a post, just like the Rewind's.",
+            "Settings, Changelog and About moved to Ctrl+7, Ctrl+8 and Ctrl+9.",
+        ]),
         new("0.7.0", new DateOnly(2026, 12, 13), "Share images, and leaving things out",
         [
             "Share your Rewind: the new Share button on the Rewind page makes images for a story (1080 × 1920) or a post (1080 × 1080): a summary, your top songs, top artists, top genres and your year by month. Copy one to paste it anywhere, or Save all to put every image, in both sizes, in your Pictures folder.",

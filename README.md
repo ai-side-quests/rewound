@@ -33,6 +33,8 @@ counted, and lets friends compare their years, including friends who use Spotify
 
 Everything stays on your PC. Rewound has no server, account or uploads. It only **reads** from your
 iPhone and never writes to it. Changes to iTunes (play counts, playlists) are always shown to you first.
+A share file you send a friend holds only your highlights (totals, top lists, minutes by month): no
+library, file paths or device details. A friend's Spotify data is read on your PC and only its highlights are kept.
 
 ## Development
 
