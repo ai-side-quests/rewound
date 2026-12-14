@@ -140,7 +140,7 @@ public sealed partial class PlaylistsViewModel : JobViewModel
         IsFrozen = f.Frozen;
         YearText = $"Your {f.Report.Year} playlists";
         FromText = $"From your Rewind as of {f.Report.Period.EndSnapshotAt.LocalDateTime:MM/dd/yyyy}. " +
-                   "Each one is a regular playlist in a \"Rewound\" folder in iTunes; Rewound replaces its songs when you update.";
+                   "Each one is a regular playlist in a \"Rewound\" folder in iTunes.";
         foreach (var p in f.Plans) Cards.Add(new PlaylistCard(p, SetOn, Recreate));
     }
 

@@ -585,7 +585,7 @@ public static class Program
     {
         readonly List<string> _words = [];
         readonly Dictionary<string, string?> _options = new(StringComparer.OrdinalIgnoreCase);
-        static readonly HashSet<string> Flags = ["--phone-only", "--itunes-only", "--dry-run", "--save", "--new-phone", "--all", "--apply"];
+        static readonly HashSet<string> Flags = ["--phone-only", "--itunes-only", "--dry-run", "--save", "--new-phone", "--all", "--apply", "--songs"];
         int _next;
 
         public Args(string[] argv)

@@ -4,8 +4,8 @@
 
 Rewound is a small Windows app for people who own their music. It tracks iPhone and iTunes play counts
 over time and turns them into a year-in-review recap, like Spotify Wrapped but without the Spotify.
-It also keeps iTunes and iPhone playlists in step, and lets friends compare their years, including
-friends who use Spotify.
+It also turns your year into real playlists on your phone, finds what keeps songs from playing or being
+counted, and lets friends compare their years, including friends who use Spotify.
 
 > **Status:** early development. Nothing to install yet.
 
@@ -13,10 +13,12 @@ friends who use Spotify.
 
 - **Rewind your year:** minutes listened, top songs, artists, albums and genres, your year month by month,
   new discoveries, your most "obsessed" songs, and more.
-- **Playlists that sync both ways:** playlists made on your iPhone come back to iTunes, with no more
-  "(from iPhone)" copies.
-- **Rewound playlists:** your Top 50 and other recaps as real playlists on your phone.
-- **Library health:** finds missing files, songs that only exist in the cloud, and damaged MP3s.
+- **Rewound playlists:** your Top 50, Most Obsessed, Year by Month and other recaps as real playlists in a
+  "Rewound" folder in iTunes, which its sync puts on your phone.
+- **Library health:** finds missing files, songs that only exist in the cloud, and damaged MP3s, and raises
+  iTunes play counts for songs whose iPhone plays iTunes can't see.
+- **Playlists you make on your iPhone** already come back to iTunes when it syncs, so Rewound leaves those to
+  iTunes.
 - **Compare with friends:** share a small highlights file, or import a friend's Spotify data download.
 
 ## Requirements

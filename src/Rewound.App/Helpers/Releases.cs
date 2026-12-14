@@ -11,7 +11,8 @@ public static class Releases
         [
             "A new Playlists page (Ctrl+5) turns your Rewind into real iTunes playlists in a \"Rewound\" folder: Top 50, Most Obsessed, Year by Month, New Discoveries, Comebacks, Forgotten Favorites and (if you switch it on) Most Skipped. iTunes' sync puts them on your iPhone.",
             "Update my playlists checks each one in iTunes first (a dry run), asks, then makes or refreshes them. Rewound only ever changes its own playlists; no other playlist, and no song in your library, is touched.",
-            "Rename or delete one in iTunes and Rewound leaves it alone from then on, until you click Recreate.",
+            "Rename or delete one in iTunes and Rewound leaves it alone from then on, until you click Recreate. A How it works card on the page explains it all.",
+            "In Rewound's first year, Top 50 mixes the songs you added this year with the older songs you still play, so your real favorites make it.",
             "Settings, Changelog and About moved to Ctrl+6, Ctrl+7 and Ctrl+8.",
         ]),
         new("0.5.0", new DateOnly(2026, 12, 13), "Plays iTunes can't see",

@@ -70,6 +70,8 @@ public static class RewoundPlaylists
     {
         RewoundPlaylistKind.Top50 => report.TopListsFrom switch
         {
+            "exact" when report.AllTimeFavorites is { Count: > 0 } =>
+                $"Your most-played songs: songs added in {report.Year} by their plays, and older songs you still play by all their plays (Rewound started counting this year).",
             "exact" => $"Your most-played songs of {report.Year} that you added this year, in rank order.",
             "allTime" => "Your most-played songs of all time that you still played this year, in rank order.",
             _ => $"Your most-played songs of {report.Year}, in rank order.",
@@ -88,7 +90,7 @@ public static class RewoundPlaylists
     {
         IEnumerable<long?> ids = kind switch
         {
-            RewoundPlaylistKind.Top50 => report.TopSongs.Select(s => s.TrackId),
+            RewoundPlaylistKind.Top50 => Top50(report).Select(s => s.TrackId),
             RewoundPlaylistKind.MostObsessed => report.MostObsessed.Select(o => (long?)o.TrackId),
             RewoundPlaylistKind.YearByMonth => report.ByMonth.OrderBy(m => m.Month).Select(m => m.TopSong?.TrackId),
             RewoundPlaylistKind.NewDiscoveries => report.NewDiscoverySongs.Select(s => s.TrackId),
@@ -98,6 +100,16 @@ public static class RewoundPlaylists
         };
         return ids.OfType<long>().Distinct().ToList();
     }
+
+    /// <summary>
+    /// The Top 50. In first-year mode the Rewind ranks songs added this year (exact plays) apart from older songs
+    /// ("all-time favorites, still playing", all-time plays); the playlist merges the two by those same numbers, so the
+    /// songs played most still make it.
+    /// </summary>
+    static IEnumerable<RankedItem> Top50(WrappedReport report) =>
+        report.TopListsFrom == "exact" && report.AllTimeFavorites is { Count: > 0 } favorites
+            ? report.TopSongs.Concat(favorites).OrderByDescending(s => s.Plays).Take(WrappedBuilder.Keep)
+            : report.TopSongs;
 
     /// <summary>Every kind of playlist for the report's year, whether switched on or not.</summary>
     public static List<RewoundPlaylistPlan> Plan(RewoundStore store, WrappedReport report)

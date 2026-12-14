@@ -29,6 +29,20 @@
                 <TextBlock Style="{StaticResource CardTitle}" Text="{Binding YearText}" Margin="0,24,0,4"/>
                 <TextBlock Style="{StaticResource Caption}" Text="{Binding FromText}" TextWrapping="Wrap"/>
 
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="How it works"/>
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                   Text="1. Take snapshots as usual. When your Rewind has changed, click Update my playlists: Rewound checks each playlist in iTunes, shows what would change, and asks first."/>
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                   Text="2. Rewound replaces each playlist's songs with the new ones, in rank order. Then sync your iPhone in iTunes to get them there."/>
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                   Text="3. These playlists are Rewound's: changes you make to them get replaced at the next update. If you rename or delete one in iTunes, Rewound leaves it alone from then on; Recreate on its card brings it back."/>
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="4. Switch a playlist off to stop updating it (Rewound doesn't delete it; you can in iTunes). Once a year is finalized, its playlists stay as they are."/>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource Banner}" Tag="info" Margin="0,12,0,0" Visibility="{Binding IsFrozen, Converter={StaticResource Visible}}">
                     <TextBlock TextWrapping="Wrap" Text="This year is finalized, so its playlists stay as they are."/>
                 </Border>

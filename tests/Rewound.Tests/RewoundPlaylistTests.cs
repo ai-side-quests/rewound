@@ -74,6 +74,25 @@ public class RewoundPlaylistTests
     }
 
     [Fact]
+    public void First_year_top_50_merges_new_songs_and_older_favorites_by_plays()
+    {
+        static RankedItem S(long id, int plays) => new(1, $"k{id}", $"Song {id}", "Band", plays, plays * 3) { TrackId = id };
+        var report = new WrappedReport
+        {
+            Year = 2026,
+            Mode = "firstYear",
+            TopListsFrom = "exact",
+            Period = new Period(D(2026, 1, 1), D(2026, 12, 31), null, 1, null, D(2026, 12, 31)),
+            Totals = new Totals(),
+            Discovery = new DiscoveryTimeline(),
+            TopSongs = [S(1, 140), S(2, 30)],
+            AllTimeFavorites = [S(3, 355), S(4, 50)],
+        };
+        Assert.Equal([3L, 1, 4, 2], RewoundPlaylists.TrackIds(RewoundPlaylistKind.Top50, report));
+        Assert.Contains("older songs", RewoundPlaylists.About(RewoundPlaylistKind.Top50, report));
+    }
+
+    [Fact]
     public void Applied_results_are_recorded_and_a_renamed_playlist_stops_until_recreated()
     {
         using var tmp = new TempFolder();

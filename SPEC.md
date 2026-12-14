@@ -170,8 +170,8 @@ Turn Wrapped results into real playlists the user can play on their phone.
   "Update my playlists": a dry run in iTunes, then a confirm dialog, then the changes. Updating is on demand for now;
   refreshing by itself after each snapshot would change iTunes without a preview, so it waits for an opt-in setting.
   CLI: `rewound playlists [--songs] [--apply]`.
-- Songs come from the year's Rewind (WrappedReport): Top 50 = `TopSongs` (in first-year mode, the same songs the Rewind
-  page ranks), Most Obsessed = `MostObsessed` (25 kept), Year by Month = each month's `TopSong`, New Discoveries =
+- Songs come from the year's Rewind (WrappedReport): Top 50 = `TopSongs` (in first-year mode, merged with
+  `AllTimeFavorites` by the plays the Rewind shows for each, so older songs still played make it), Most Obsessed = `MostObsessed` (25 kept), Year by Month = each month's `TopSong`, New Discoveries =
   `NewDiscoverySongs`, Comebacks = `ComebackSongs`, Forgotten Favorites = `ForgottenFavorites` (at least 10 all-time
   plays, none in the six months before the end snapshot), Most Skipped = `MostSkipped`.
 - Stored in `rewound_playlist(kind, year, name, itunes_pid, updated_at, track_ids_json, stopped)` (schema 3); the
