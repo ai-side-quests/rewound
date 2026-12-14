@@ -20,10 +20,32 @@ Read this before implementing. Each item cost real time to discover.
 
 - **Sync Library / iCloud Music Library requires Apple Music or iTunes Match.** Neither user has one, so
   playlists do **not** sync through the cloud.
-- **Cable/Wi-Fi sync is one-way for music and playlists: PC → phone.** Playlists made on the phone get wiped
-  at the next sync. This was the original pain point.
+- **Cable/Wi-Fi sync is one-way for music: PC → phone.** It was thought to be one-way for playlists too (playlists
+  made on the phone wiped at the next sync, the original pain point), but **on 12/13/2026 (iOS 27.2, iTunes 12.13.12)
+  a playlist made on the phone was copied into iTunes by the sync itself**, keeping the phone's ID as its persistent
+  ID. On the phone, such a playlist has `container.sync_id = 0` (never synced); a synced one has `sync_id` = the
+  iTunes playlist's persistent ID. Rewound had also created it before the sync, so iTunes ended up with two. **Edits on the phone to an existing playlist are kept too:**
+  the same day, a song added to and another removed from a synced playlist on the phone were both in iTunes after a
+  plain sync, with nothing done by Rewound. So with this setup playlists sync both ways by themselves; the
+  "(from iPhone)" mess below came from the prototype copying playlists into iTunes that iTunes was bringing in anyway.
+  Rewound's playlist merge was removed for this (SPEC §9); it writes only its own playlists.
 - Phone play counts **are** copied back into iTunes during a sync.
 - **The owner's sync setting is "Entire music library"** (with videos and voice memos), **not** "Selected playlists". Selected playlists would only sync songs that are in a playlist and would remove the rest from the phone. With Entire library, iTunes manages the phone's playlists, and you can't delete them in iTunes' device view. To clean up a stray playlist, delete it on the phone, then sync.
+- **Automatic sync takes two settings**, and iTunes syncs by itself only when both allow it (found 12/10/2026 by switching
+  each one and comparing the files, iTunes 12.13.12 for Windows. Rewound read both, read only, while it still merged playlists; that check was removed
+  with the merge, so this is for reference):
+  - "Prevent iPods, iPhones, and iPads from syncing automatically" (Edit > Preferences > Devices), for every device.
+    It grays out the phone's own checkbox. Stored on the PC in `com.apple.iTunes.plist` (Store build:
+    `%LOCALAPPDATA%\Packages\AppleInc.iTunes_*\LocalCache\Roaming\Apple Computer\Preferences\`), a binary plist whose
+    `pref:130:Preferences` value is a 72,832-byte record: byte 14,479 is 1 when Prevent is on, 0 when off. No marker
+    nearby, so it's only trusted at exactly that record size.
+  - "Automatically sync when this iPhone is connected" (the phone's Summary page). iTunes writes it **to the phone** when
+    it applies the phone's settings (that runs a sync), in `/iTunes_Control/iTunes/iTunesPrefs`: 1,232 bytes starting
+    `frpd`; byte 9 is 1 and byte 174 is 0 when it's on, the reverse when off. (The same block is `iPodPrefs` in
+    `iTunesPrefs.plist` next to it.)
+- **While iTunes syncs**, the phone has a file `/iTunes_Control/iTunes/iTunesLock` (and an `/Airlock` folder appears).
+  A small sync took ~10 seconds. iTunes also copies `PlayCounts.plist` off the phone then, which is how it collects
+  the phone's plays.
 - **"Transfer Purchases"** only copies iTunes Store purchases, nothing else.
 - **"Erase and Sync"** appears when the phone was last synced with a different library. Safe only once iTunes
   holds everything the phone has.

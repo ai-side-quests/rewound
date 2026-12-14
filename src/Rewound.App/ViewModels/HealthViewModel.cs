@@ -1,8 +1,11 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Rewound.App.Services;
+using Rewound.Core.Diagnostics;
 using Rewound.Core.Health;
+using Rewound.Core.Library;
+using Rewound.Core.Sync;
 
 namespace Rewound.App.ViewModels;
 
@@ -20,6 +23,9 @@ public sealed partial class HealthItem(HealthIssue issue)
 
     [RelayCommand] void Reveal() { if (Issue.Path != null) Shell.Reveal(Issue.Path); }
 }
+
+/// <summary>A song on the "Plays iTunes can't see" card: the raise it would get, or why it's held back.</summary>
+public sealed record PlayLine(string Name, string Detail, string Tone);
 
 /// <summary>All the songs with one kind of problem: a card on the page.</summary>
 public sealed partial class HealthGroup : ObservableObject
@@ -91,6 +97,9 @@ public static class HealthText
 /// <summary>
 /// Library health (SPEC §10): check iTunes and the phone's last copy for songs that won't play or are missing details,
 /// and show the last check's results. Checking only reads; nothing is changed.
+///
+/// The page also shows plays iTunes can't see (SPEC §9): songs whose iPhone copy isn't linked to the iTunes one, so
+/// iTunes' sync never collects their plays. Raising their counts is a dry run first, then only with your OK.
 /// </summary>
 public sealed partial class HealthViewModel : JobViewModel
 {
@@ -101,19 +110,29 @@ public sealed partial class HealthViewModel : JobViewModel
         HealthIssueKind.CloudOnly, HealthIssueKind.MissingDetails,
     ];
 
+    const int PlaysPreview = 8;
+
     readonly Profile _profile;
-    bool _repairing;
+    bool _repairing, _pushing;
+    int _playsLoad;
+    /// <summary>Counts raised this run, by iTunes ID: the snapshot still has the old ones until the next is taken.</summary>
+    readonly Dictionary<string, int> _raised = new(StringComparer.OrdinalIgnoreCase);
 
     public HealthViewModel(Profile profile, Dialogs dialogs) : base(dialogs)
     {
         _profile = profile;
         Finished += (_, _) => Load();
-        PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IsRunning)) RepairCommand.NotifyCanExecuteChanged(); };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(IsRunning)) return;
+            RepairCommand.NotifyCanExecuteChanged();
+            PushPlaysCommand.NotifyCanExecuteChanged();
+        };
     }
 
     public override string Title => "Library health";
     public override string RunText => "Check my library";
-    public override string BusyText => _repairing ? "Repairing MP3s" : "Checking your library";
+    public override string BusyText => _repairing ? "Repairing MP3s" : _pushing ? "Raising play counts" : "Checking your library";
 
     public ObservableCollection<HealthGroup> Groups { get; } = [];
     [ObservableProperty] public partial bool HasReport { get; set; }
@@ -121,10 +140,22 @@ public sealed partial class HealthViewModel : JobViewModel
     [ObservableProperty] public partial string CheckedText { get; set; } = "";
     [ObservableProperty] public partial string CoverageText { get; set; } = "";
 
+    public ObservableCollection<PlayLine> PlayLines { get; } = [];
+    [ObservableProperty] public partial bool HasPlays { get; set; }
+    [ObservableProperty] public partial bool CanRaisePlays { get; set; }
+    [ObservableProperty] public partial string PlaysCountText { get; set; } = "";
+    [ObservableProperty] public partial string PlaysTone { get; set; } = "warn";
+    [ObservableProperty] public partial string PlaysAdvice { get; set; } = "";
+    [ObservableProperty] public partial string PlaysMore { get; set; } = "";
+    public bool HasPlaysMore => PlaysMore.Length > 0;
+    partial void OnPlaysMoreChanged(string value) => OnPropertyChanged(nameof(HasPlaysMore));
+    partial void OnCanRaisePlaysChanged(bool value) => PushPlaysCommand.NotifyCanExecuteChanged();
+
     public override void Shown() { if (!IsRunning) Load(); }
 
     void Load()
     {
+        _ = LoadPlays();
         Groups.Clear();
         var report = HealthReport.Load(_profile.DataFolder);
         HasReport = report != null;
@@ -142,6 +173,57 @@ public sealed partial class HealthViewModel : JobViewModel
         CoverageText = parts.Count > 0 ? $"Checked {string.Join(" and ", parts)}." : "";
     }
 
+    /// <summary>Works out the play-count push from the latest snapshot, in the background (it reads the phone's copy).</summary>
+    async Task LoadPlays()
+    {
+        int load = ++_playsLoad;
+        PlayPushPlan? plan = null;
+        try
+        {
+            plan = await Task.Run(() =>
+            {
+                using var store = _profile.Open();
+                return PlayPushPlanner.Plan(store);
+            });
+        }
+        catch (InvalidOperationException) { /* no snapshot with both sides yet, or its phone copy is gone: no card */ }
+        catch (Exception e) { AppLog.Error("Couldn't work out the plays iTunes can't see.", e); }
+        if (load != _playsLoad) return;
+
+        PlayLines.Clear();
+        var items = plan?.Items.Where(i => !(_raised.TryGetValue(i.ITunesPid, out int now) && now >= i.PhonePlays)).ToList() ?? [];
+        var held = plan?.Held ?? [];
+        HasPlays = items.Count > 0 || held.Count > 0;
+        CanRaisePlays = items.Count > 0;
+        PlaysMore = "";
+        if (plan is null || !HasPlays) return;
+
+        foreach (var i in items.Take(PlaysPreview))
+            PlayLines.Add(new PlayLine(SongName(i.Artist, i.Title), $"iTunes {i.ITunesPlays:N0} → {i.PhonePlays:N0}", "good"));
+        foreach (var h in held.Take(Math.Max(0, PlaysPreview - PlayLines.Count)))
+            PlayLines.Add(new PlayLine(SongName(h.Artist, h.Title), $"Held back: {h.Reason}", "warn"));
+        int rest = items.Count + held.Count - PlayLines.Count;
+        if (rest > 0) PlaysMore = $"And {rest:N0} more.";
+        PlaysTone = items.Count > 0 ? "warn" : "info";
+        PlaysCountText = Count(items.Count + held.Count, "song");
+        PlaysAdvice =
+            "Your iPhone has more plays for these songs than iTunes does. Their iPhone copy isn't linked to the one in iTunes " +
+            "(bought on the iPhone, bought again, or added again), so iTunes' sync never brings their plays over. Raising them " +
+            "makes iTunes' counts and smart playlists match your iPhone; counts only go up. " +
+            $"As of your snapshot of {plan.Snapshot.TakenAt.LocalDateTime:MM/dd/yyyy}.";
+    }
+
+    /// <summary>Raise iTunes' play counts to the phone's: a dry run in iTunes, then, if you agree, the real thing.</summary>
+    [RelayCommand(CanExecute = nameof(CanPushPlays))]
+    async Task PushPlays()
+    {
+        _pushing = true;
+        try { await Run(); }
+        finally { _pushing = false; }
+    }
+
+    bool CanPushPlays() => !IsRunning && CanRaisePlays;
+
     /// <summary>Repair the damaged MP3s: a dry run of every file, then, if you agree, the real thing.</summary>
     [RelayCommand(CanExecute = nameof(CanRepair))]
     async Task Repair()
@@ -156,6 +238,7 @@ public sealed partial class HealthViewModel : JobViewModel
     protected override async Task<string> Execute(CancellationToken cancel)
     {
         if (_repairing) return await RepairMp3s(cancel);
+        if (_pushing) return await RaisePlays(cancel);
         SetSteps(3);
         var reporter = Reporter();
         var report = await Sta.Run(() => HealthRunner.Run(_profile.DataFolder, reporter, cancel));
@@ -230,5 +313,73 @@ public sealed partial class HealthViewModel : JobViewModel
             : $"Repaired {repaired.Count} of {damaged.Count} MP3s; see the Results for the rest.";
     }
 
-    static string Name(HealthIssue i) => $"{(i.Artist.Length > 0 ? i.Artist : "No artist")} – {i.Title}";
+    async Task<string> RaisePlays(CancellationToken cancel)
+    {
+        SetSteps(2);
+        Step("Checking in iTunes (dry run)");
+        if (!ITunesComReader.IsITunesRunning()) throw new InvalidOperationException("Open iTunes first, then try again.");
+        var plan = await Task.Run(() =>
+        {
+            using var store = _profile.Open();
+            return PlayPushPlanner.Plan(store);
+        }, cancel);
+        if (plan.Items.Count == 0) return "Nothing to raise: iTunes already has your iPhone's plays. Nothing was changed.";
+
+        var dry = await Sta.Run(() => ITunesPlayWriter.Push(plan.Items, apply: false, cancel: cancel));
+        foreach (var r in dry) LogPlay("Dry run", r);
+        foreach (var r in dry.Where(r => r.Outcome == PlayPushOutcome.UpToDate)) _raised[r.Item.ITunesPid] = r.Before;
+        var ready = dry.Where(r => r.Outcome == PlayPushOutcome.WouldRaise).Select(r => r.Item).ToList();
+        if (ready.Count == 0)
+        {
+            SummaryText = "Nothing was changed.";
+            return "iTunes already has these play counts, or can't take them; see the Results. Nothing was changed.";
+        }
+
+        cancel.ThrowIfCancellationRequested();
+        StepProgress(1, 1);
+        Detail("Dry run done. Waiting for your OK.");
+        if (!await Dialogs.Ask($"Raise the play counts of {Count(ready.Count, "song")}?",
+                $"The dry run checked {(ready.Count == 1 ? "the song" : "each song")} in iTunes. Each count is raised to your " +
+                "iPhone's, and its last-played date moves up if the iPhone's is later. Counts only go up; nothing else in " +
+                "iTunes is changed.",
+                "Raise play counts", "Not now"))
+        {
+            SummaryText = "Nothing was changed.";
+            return "Dry run only: nothing was changed.";
+        }
+
+        Step("Raising play counts");
+        var raised = await Sta.Run(() => ITunesPlayWriter.Push(ready, apply: true, progress: StepProgress));
+        foreach (var r in raised) LogPlay("Play counts", r);
+        foreach (var r in raised.Where(r => r.Outcome is PlayPushOutcome.Raised or PlayPushOutcome.UpToDate))
+            _raised[r.Item.ITunesPid] = r.After;
+        int done = raised.Count(r => r.Outcome == PlayPushOutcome.Raised), problems = raised.Count(r => !r.Ok);
+        AppLog.Info($"Raised {done} iTunes play counts to the iPhone's; {problems} with problems; from snapshot #{plan.Snapshot.Id}.");
+        SummaryText = "iTunes now has your iPhone's plays for these songs. Nothing needs syncing for this.";
+        return $"Raised {Count(done, "play count")}." + (problems > 0 ? " Some didn't go through; see the Results." : "");
+    }
+
+    void LogPlay(string action, PlayPushResult r)
+    {
+        string name = SongName(r.Item.Artist, r.Item.Title);
+        switch (r.Outcome)
+        {
+            case PlayPushOutcome.WouldRaise:
+                Log(action, $"{name}: would go from {r.Before:N0} to {r.After:N0}{(r.DateChanged ? ", and last played" : "")}.", "Ready");
+                break;
+            case PlayPushOutcome.Raised:
+                Log(action, $"{name}: {r.Before:N0} → {r.After:N0}{(r.DateChanged ? ", and last played" : "")}.");
+                break;
+            case PlayPushOutcome.UpToDate:
+                Log(action, $"{name}: iTunes already has {r.Before:N0}.", "Up to date", "info");
+                break;
+            default:
+                Log(action, $"{name}: {r.Detail}", "Skipped", "warn");
+                break;
+        }
+    }
+
+    static string Name(HealthIssue i) => SongName(i.Artist, i.Title);
+    static string SongName(string artist, string title) => $"{(artist.Length > 0 ? artist : "No artist")} – {title}";
+    static string Count(int n, string noun) => $"{n:N0} {noun}{(n == 1 ? "" : "s")}";
 }

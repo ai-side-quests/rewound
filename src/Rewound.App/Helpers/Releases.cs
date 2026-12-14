@@ -7,6 +7,12 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.5.0", new DateOnly(2026, 12, 13), "Plays iTunes can't see",
+        [
+            "Library health has a new card, Plays iTunes can't see: songs your iPhone has played more than iTunes knows, because the iPhone's copy isn't linked to the one in iTunes (bought on the phone, bought again, or added again), so iTunes' sync never brings their plays over.",
+            "Raise these play counts… checks each song in iTunes first (a dry run), asks, then raises iTunes' counts to your iPhone's. Counts only go up, and songs whose plays Rewound didn't count are held back with the reason.",
+            "Playlists: Rewound checked, and iTunes already carries playlist changes made on your iPhone into iTunes when it syncs, new playlists included. So Rewound leaves playlists to iTunes.",
+        ]),
         new("0.4.0", new DateOnly(2026, 12, 9), "Library health",
         [
             "A new Library health page (Ctrl+4) checks your iTunes library, its music files and your iPhone's last copy. It finds damaged MP3s (junk before the music that makes players skip them), missing files, songs your iPhone has no file for, purchases that aren't downloaded, and songs missing an artist or genre, and says what to do about each.",
