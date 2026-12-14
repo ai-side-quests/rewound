@@ -47,6 +47,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         Snapshots = new SnapshotsViewModel(profile, Status, Dialogs);
         Health = new HealthViewModel(profile, Dialogs);
+        Playlists = new PlaylistsViewModel(profile, Dialogs);
         Automation = new Automation(profile, Status, Snapshots) { Paused = () => IsSetup };
         Settings = new SettingsViewModel(settings, themes, profile, Status, Dialogs) { SetTrayMode = SetTrayMode };
         _pages = new()
@@ -55,6 +56,7 @@ public sealed partial class MainViewModel : ObservableObject
             [Page.Rewind] = new RewindViewModel(profile, themes, Dialogs) { GoTo = page => Go(page) },
             [Page.Snapshots] = Snapshots,
             [Page.Health] = Health,
+            [Page.Playlists] = Playlists,
             [Page.Settings] = Settings,
             [Page.Changelog] = new ChangelogViewModel(),
             [Page.About] = new AboutViewModel(profile, settings),
@@ -68,12 +70,13 @@ public sealed partial class MainViewModel : ObservableObject
             new(Page.Rewind, "Rewind", Glyphs.Rewind, "Ctrl+2", Go),
             new(Page.Snapshots, "Snapshots", Glyphs.Camera, "Ctrl+3", Go),
             new(Page.Health, "Library health", Glyphs.Health, "Ctrl+4", Go),
+            new(Page.Playlists, "Playlists", Glyphs.Playlists, "Ctrl+5", Go),
         ];
         OtherPages =
         [
-            new(Page.Settings, "Settings", Glyphs.Settings, "Ctrl+5", Go),
-            new(Page.Changelog, "Changelog", Glyphs.List, "Ctrl+6", Go) { HasDot = settings.Current.ChangelogSeen != AppInfo.Version },
-            new(Page.About, "About", Glyphs.Info, "Ctrl+7", Go),
+            new(Page.Settings, "Settings", Glyphs.Settings, "Ctrl+6", Go),
+            new(Page.Changelog, "Changelog", Glyphs.List, "Ctrl+7", Go) { HasDot = settings.Current.ChangelogSeen != AppInfo.Version },
+            new(Page.About, "About", Glyphs.Info, "Ctrl+8", Go),
         ];
 
         foreach (var job in Jobs)
@@ -90,7 +93,8 @@ public sealed partial class MainViewModel : ObservableObject
     public StatusMonitor Status { get; }
     public SnapshotsViewModel Snapshots { get; }
     public HealthViewModel Health { get; }
-    IEnumerable<JobViewModel> Jobs => [Snapshots, Health];
+    public PlaylistsViewModel Playlists { get; }
+    IEnumerable<JobViewModel> Jobs => [Snapshots, Health, Playlists];
     public Automation Automation { get; }
     public SettingsViewModel Settings { get; }
     public IReadOnlyList<NavItem> MainPages { get; }

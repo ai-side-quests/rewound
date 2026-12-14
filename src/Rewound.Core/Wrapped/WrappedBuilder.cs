@@ -24,6 +24,10 @@ public sealed class WrappedBuilder(RewoundStore store)
     /// <summary>SPEC §6: monthly numbers are "estimated" when snapshots are further apart than this.</summary>
     public const double EstimatedGapDays = 10;
     const int ObsessedMinDays = 14, ObsessedMinPlays = 10;
+    /// <summary>The song lists Rewound playlists are made from (SPEC §7) keep this many.</summary>
+    public const int PlaylistKeep = 25;
+    /// <summary>Forgotten favorites: at least this many all-time plays, none in the last six months.</summary>
+    const int ForgottenMinPlays = 10, ForgottenMonths = 6;
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -173,23 +177,32 @@ public sealed class WrappedBuilder(RewoundStore store)
             .GroupBy(t => TrackKey.Normalize(t.DisplayArtist))
             .ToDictionary(g => g.Key, g => (first: g.Min(t => t.Owned!.Value), name: g.OrderBy(t => t.Owned).First().DisplayArtist));
 
-        List<RankedItem> discoveries;
+        List<Tally> byNewArtists;
         if (firstYear)
         {
-            discoveries = topArtistsFrom(played.Where(t => artistFirst.TryGetValue(TrackKey.Normalize(t.Track.DisplayArtist), out var a)
-                && a.first >= jan1 && a.first < nextJan1));
+            byNewArtists = played.Where(t => artistFirst.TryGetValue(TrackKey.Normalize(t.Track.DisplayArtist), out var a)
+                && a.first >= jan1 && a.first < nextJan1).ToList();
         }
         else
         {
             var playedBefore = counts.Values.Where(c => tracks.ContainsKey(c.TrackId) && c.ValueAsOf(snapshots, start!.TakenAt) > 0)
                 .Select(c => TrackKey.Normalize(tracks[c.TrackId].DisplayArtist)).ToHashSet();
-            discoveries = topArtistsFrom(played.Where(t => !playedBefore.Contains(TrackKey.Normalize(t.Track.DisplayArtist))));
+            byNewArtists = played.Where(t => !playedBefore.Contains(TrackKey.Normalize(t.Track.DisplayArtist))).ToList();
         }
+        var discoveries = topArtistsFrom(byNewArtists);
+        var discoverySongs = RankSongs(byNewArtists.Select(t => (t.Track, t.Plays)), null, take: PlaylistKeep);
         List<RankedItem> topArtistsFrom(IEnumerable<Tally> items) =>
             Rank(items.Select(t => (t.Track, t.Plays)).GroupBy(x => TrackKey.Normalize(x.Track.DisplayArtist)),
                 g => g.Key, g => g.First().Track.DisplayArtist, g => Plural(g.Count(), "song"), null);
 
         var comebacks = firstYear ? null : Comebacks(snapshots, start!, Local(tz, o.Year - 1, 1, 1), counts, tracks, exclusions, played);
+        List<RankedItem>? comebackSongs = null;
+        if (comebacks != null)
+        {
+            var comebackArtists = comebacks.Select(c => c.Key).ToHashSet();
+            comebackSongs = RankSongs(played.Where(t => comebackArtists.Contains(TrackKey.Normalize(t.Track.DisplayArtist)))
+                .Select(t => (t.Track, t.Plays)), null, take: PlaylistKeep);
+        }
 
         var mostSkipped = played.Where(t => t.Skips >= 2.5).OrderByDescending(t => t.Skips).ThenBy(t => t.Track.Title).Take(10)
             .Select((t, i) => Song(i + 1, t.Track, t.Plays) with { Skips = (int)Math.Round(t.Skips) }).ToList();
@@ -206,10 +219,20 @@ public sealed class WrappedBuilder(RewoundStore store)
                 return (t, plays, daysOwned);
             })
             .Where(x => x.daysOwned >= ObsessedMinDays && x.plays >= ObsessedMinPlays)
-            .OrderByDescending(x => (double)x.plays / x.daysOwned).ThenByDescending(x => x.plays).Take(10)
+            .OrderByDescending(x => (double)x.plays / x.daysOwned).ThenByDescending(x => x.plays).Take(PlaylistKeep)
             .Select((x, i) => new ObsessedItem(i + 1, x.t.Key, x.t.Title, x.t.DisplayArtist, x.plays, x.daysOwned,
                 Math.Round((double)x.plays / x.daysOwned, 2), x.t.Owned!.Value, x.t.Id))
             .ToList();
+
+        // Songs with many all-time plays that weren't played in the last six months (as of the end snapshot).
+        var forgottenBefore = end.TakenAt.AddMonths(-ForgottenMonths);
+        var forgotten = counts.Values
+            .Where(c => !exclusions.IsExcluded(c.TrackId) && tracks.ContainsKey(c.TrackId)
+                        && lastPlayed.GetValueOrDefault(c.TrackId) is { } lp && lp < forgottenBefore)
+            .Select(c => (track: tracks[c.TrackId], plays: (double)c.ValueAsOf(snapshots, end.TakenAt)))
+            .Where(x => x.plays >= ForgottenMinPlays)
+            .OrderByDescending(x => x.plays).ThenBy(x => x.track.Title).Take(PlaylistKeep)
+            .Select((x, i) => Song(i + 1, x.track, x.plays)).ToList();
 
         var discovery = Timeline(tracks.Values.Where(t => !exclusions.IsExcluded(t.Id)), artistFirst, jan1, nextJan1, tz);
 
@@ -251,7 +274,10 @@ public sealed class WrappedBuilder(RewoundStore store)
             BusiestWeek = busiest,
             Seasons = seasons,
             NewDiscoveries = discoveries,
+            NewDiscoverySongs = discoverySongs,
             Comebacks = comebacks,
+            ComebackSongs = comebackSongs,
+            ForgottenFavorites = forgotten,
             MostSkipped = mostSkipped,
             BestNewAdditions = bestNew,
             MostObsessed = obsessed,

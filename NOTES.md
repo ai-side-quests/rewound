@@ -86,6 +86,12 @@ Read this before implementing. Each item cost real time to discover.
 - Use `win32com.client.gencache.EnsureDispatch("iTunes.Application")`. To add tracks to a playlist:
   `CastTo(app.CreatePlaylist(name), "IITUserPlaylist").AddTrack(track)`.
 - `IITTrack.PlayedCount`, `PlayedDate` and `Rating` are writable.
+- **Playlist folders work over COM** (verified 12/13/2026, iTunes 12.13.12): `app.CreateFolder(name)` makes a folder
+  (a user playlist with `SpecialKind` 4), and `folder.CreatePlaylist(name)` makes a playlist inside it. With "Entire
+  music library" sync the folder and its playlists reach the phone as a folder in the Music app (iOS 27). In late-bound
+  C# no `CastTo` is needed: `InvokeMember` finds `AddTrack` on the object `CreatePlaylist` returns.
+- To take a song out of a playlist, call `Delete` on the track object from **that playlist's** `Tracks` and check its
+  `Playlist` property first: `Delete` on a track from the library playlist deletes the song from the library.
 - **`ITUNES_E_OBJECTLOCKED` (0xA0040203, -1610350077) "The track is not modifiable"**: raised for **dozens of tracks**
   that were **cloud-only purchases** (in the library but not downloaded). They fail `CastTo(…, "IITFileOrCDTrack")`.
   After they were downloaded in iTunes, the same writes succeeded. **Detect these up front** and tell the user to

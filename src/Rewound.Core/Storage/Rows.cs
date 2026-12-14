@@ -59,4 +59,11 @@ public sealed record ExclusionRow(string Kind, string Value);
 /// <summary>A playlist's members (track IDs) as seen in one snapshot, for playlist exclusions.</summary>
 public sealed record PlaylistSeenRow(long SnapshotId, string Side, string Name, IReadOnlyList<long> TrackIds);
 
+/// <summary>
+/// An iTunes playlist Rewound made (SPEC §7). <see cref="Name"/> is the name Rewound gave it; <see cref="Stopped"/> says
+/// why Rewound stopped managing it ("renamed" or "deleted" in iTunes), or null.
+/// </summary>
+public sealed record RewoundPlaylistRow(string Kind, int Year, string Name, string? ITunesPid, DateTimeOffset? UpdatedAt,
+                                        IReadOnlyList<long> TrackIds, string? Stopped);
+
 public sealed record ReportRow(int Year, DateTimeOffset GeneratedAt, bool Finalized, string Json);

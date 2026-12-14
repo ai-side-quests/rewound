@@ -7,6 +7,13 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.6.0", new DateOnly(2026, 12, 13), "Rewound playlists",
+        [
+            "A new Playlists page (Ctrl+5) turns your Rewind into real iTunes playlists in a \"Rewound\" folder: Top 50, Most Obsessed, Year by Month, New Discoveries, Comebacks, Forgotten Favorites and (if you switch it on) Most Skipped. iTunes' sync puts them on your iPhone.",
+            "Update my playlists checks each one in iTunes first (a dry run), asks, then makes or refreshes them. Rewound only ever changes its own playlists; no other playlist, and no song in your library, is touched.",
+            "Rename or delete one in iTunes and Rewound leaves it alone from then on, until you click Recreate.",
+            "Settings, Changelog and About moved to Ctrl+6, Ctrl+7 and Ctrl+8.",
+        ]),
         new("0.5.0", new DateOnly(2026, 12, 13), "Plays iTunes can't see",
         [
             "Library health has a new card, Plays iTunes can't see: songs your iPhone has played more than iTunes knows, because the iPhone's copy isn't linked to the one in iTunes (bought on the phone, bought again, or added again), so iTunes' sync never brings their plays over.",

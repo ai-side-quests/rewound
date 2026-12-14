@@ -165,7 +165,17 @@ Turn Wrapped results into real playlists the user can play on their phone.
   - **Most Skipped**: off by default (it's a "maybe delete these" list).
 - Only songs that exist as **local files in iTunes** can be added. Skip cloud-only or missing tracks and list them in the result.
 - **Rewound owns these playlists.** Track them by iTunes persistent ID. Update them in place (clear and re-add in order). Never touch any other playlist. Exclude them from play-count stats, so they don't skew "playlist" exclusions.
-- If the user renames or deletes one, respect that: stop managing it rather than recreating it, with a "Recreate" button in Settings.
+- If the user renames or deletes one, respect that: stop managing it rather than recreating it, with a "Recreate" button on its card.
+- **Where:** a Playlists page (Ctrl+5) with a card per playlist (its songs, an on/off switch, its state in iTunes) and
+  "Update my playlists": a dry run in iTunes, then a confirm dialog, then the changes. Updating is on demand for now;
+  refreshing by itself after each snapshot would change iTunes without a preview, so it waits for an opt-in setting.
+  CLI: `rewound playlists [--songs] [--apply]`.
+- Songs come from the year's Rewind (WrappedReport): Top 50 = `TopSongs` (in first-year mode, the same songs the Rewind
+  page ranks), Most Obsessed = `MostObsessed` (25 kept), Year by Month = each month's `TopSong`, New Discoveries =
+  `NewDiscoverySongs`, Comebacks = `ComebackSongs`, Forgotten Favorites = `ForgottenFavorites` (at least 10 all-time
+  plays, none in the six months before the end snapshot), Most Skipped = `MostSkipped`.
+- Stored in `rewound_playlist(kind, year, name, itunes_pid, updated_at, track_ids_json, stopped)` (schema 3); the
+  folder's persistent ID is a setting.
 - With **Entire music library** sync (the owner's setting), new playlists reach the phone automatically on the next sync. After creating them, show "Sync your phone in iTunes to get these."
 - The iTunes COM API **can't create smart playlists**, because there's no way to set smart rules. So Rewound playlists are regular playlists that Rewound keeps current. Optionally, the app's help page can suggest smart-playlist recipes the user builds by hand (e.g. Heavy Rotation: Plays > 20 and Last Played in 30 days).
 

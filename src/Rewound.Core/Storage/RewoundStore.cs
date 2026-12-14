@@ -10,7 +10,7 @@ namespace Rewound.Core.Storage;
 public sealed class RewoundStore : IDisposable
 {
     public const string FileName = "rewound.db";
-    const int SchemaVersion = 2;
+    const int SchemaVersion = 3;
 
     readonly SqliteConnection _conn;
     SqliteTransaction? _tx;
@@ -53,6 +53,7 @@ public sealed class RewoundStore : IDisposable
         _tx = tx;
         if (version < 1) CreateTables();
         if (version < 2) RenameLegacyLabels();
+        if (version < 3) CreateRewoundPlaylistTable();
         Exec($"PRAGMA user_version = {SchemaVersion}");
         tx.Commit();
         _tx = null;
@@ -95,6 +96,13 @@ public sealed class RewoundStore : IDisposable
             CREATE TABLE report(
                 year INTEGER NOT NULL, generated_at TEXT NOT NULL, finalized INTEGER NOT NULL DEFAULT 0, json TEXT NOT NULL,
                 PRIMARY KEY (year, generated_at));
+            """);
+
+    // Version 3: the iTunes playlists Rewound made and keeps up to date (SPEC §7), one per kind and year.
+    void CreateRewoundPlaylistTable() => Exec("""
+            CREATE TABLE IF NOT EXISTS rewound_playlist(
+                kind TEXT NOT NULL, year INTEGER NOT NULL, name TEXT NOT NULL, itunes_pid TEXT, updated_at TEXT,
+                track_ids_json TEXT NOT NULL DEFAULT '[]', stopped TEXT, PRIMARY KEY (kind, year));
             """);
 
     // The prototype was first called MyWrapped, then MyRewound. Version 2 renames the labels an import saved under
@@ -277,6 +285,23 @@ public sealed class RewoundStore : IDisposable
                             WHERE p2.side = p.side AND p2.name = p.name)
         """, r => new PlaylistSeenRow(r.GetInt64(0), r.GetString(1), r.GetString(2),
             JsonSerializer.Deserialize<List<long>>(r.GetString(3)) ?? []));
+
+    // ------------------------------------------------------------------ Rewound playlists
+
+    public List<RewoundPlaylistRow> RewoundPlaylists() => Query(
+        "SELECT kind, year, name, itunes_pid, updated_at, track_ids_json, stopped FROM rewound_playlist ORDER BY year, kind",
+        r => new RewoundPlaylistRow(r.GetString(0), r.GetInt32(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3),
+            AppleTime.FromDb(r.GetValue(4)), JsonSerializer.Deserialize<List<long>>(r.GetString(5)) ?? [], r.IsDBNull(6) ? null : r.GetString(6)));
+
+    public void SaveRewoundPlaylist(RewoundPlaylistRow row) => Exec("""
+        INSERT OR REPLACE INTO rewound_playlist(kind, year, name, itunes_pid, updated_at, track_ids_json, stopped)
+        VALUES ($k, $y, $n, $p, $u, $j, $s)
+        """, ("$k", row.Kind), ("$y", row.Year), ("$n", row.Name), ("$p", row.ITunesPid), ("$u", AppleTime.ToDb(row.UpdatedAt)),
+        ("$j", JsonSerializer.Serialize(row.TrackIds)), ("$s", row.Stopped));
+
+    /// <summary>Forgets a playlist, so the next update creates it again.</summary>
+    public void ForgetRewoundPlaylist(string kind, int year) =>
+        Exec("DELETE FROM rewound_playlist WHERE kind = $k AND year = $y", ("$k", kind), ("$y", year));
 
     // ------------------------------------------------------------------ exclusions
 

@@ -6,6 +6,7 @@ using Rewound.Core.Diagnostics;
 using Rewound.Core.Health;
 using Rewound.Core.Library;
 using Rewound.Core.Migration;
+using Rewound.Core.Playlists;
 using Rewound.Core.Snapshots;
 using Rewound.Core.Storage;
 using Rewound.Core.Sync;
@@ -44,6 +45,11 @@ public static class Program
                                       --apply it's a dry run; with it, each original is kept as a .bak
           push-plays [--apply]        Raise iTunes play counts to your iPhone's for songs iTunes can't update when
                                       it syncs (iTunes must be open). Without --apply it's a dry run
+          playlists [--year N] [--songs] [--apply] [--on|--off|--recreate <kind>]
+                                      Make or refresh Rewound's own playlists in iTunes from the year's Rewind
+                                      (iTunes must be open). Without --apply it's a dry run. Kinds: Top50,
+                                      MostObsessed, YearByMonth, NewDiscoveries, Comebacks, ForgottenFavorites,
+                                      MostSkipped
           exclude list | add <artist|track|playlist> <value> | remove <kind> <value>
           profile [--name <name>] [--count-source max|phone|itunes]
           diagnose [--out <zip>]      Diagnostic file: database layout and log, no personal data
@@ -78,6 +84,7 @@ public static class Program
                 "health" => Health(store, args),
                 "repair-mp3" => RepairMp3(store, args),
                 "push-plays" => PushPlays(store, args),
+                "playlists" => Playlists(store, args),
                 "exclude" => Exclude(store, args),
                 "profile" => Profile(store, args),
                 "diagnose" => Diagnose(store, args),
@@ -273,6 +280,74 @@ public static class Program
             : $"{changed:N0} would be raised, {skipped:N0} skipped. Run with --apply to raise them.");
         if (apply) AppLog.Info($"Play-count push: raised {changed}, skipped {skipped}, from snapshot #{plan.Snapshot.Id}.");
         return skipped > 0 ? 1 : 0;
+    }
+
+    static int Playlists(RewoundStore store, Args args)
+    {
+        var report = BuildReport(store, args);
+        RewoundPlaylistKind Kind(string value) => Enum.TryParse<RewoundPlaylistKind>(value, ignoreCase: true, out var k)
+            ? k : throw new ArgumentException($"There's no playlist kind \"{value}\".");
+        if (args.Option("--on") is { } on) { RewoundPlaylists.SetOn(store, Kind(on), true); Console.WriteLine($"{Kind(on)} is on."); return 0; }
+        if (args.Option("--off") is { } off) { RewoundPlaylists.SetOn(store, Kind(off), false); Console.WriteLine($"{Kind(off)} is off."); return 0; }
+        if (args.Option("--recreate") is { } again)
+        {
+            RewoundPlaylists.Recreate(store, Kind(again), report.Year);
+            Console.WriteLine($"{RewoundPlaylists.Name(Kind(again), report.Year)} will be made again at the next update.");
+            return 0;
+        }
+        if (store.FinalizedReport(report.Year) != null)
+        {
+            Console.WriteLine($"{report.Year} is finalized, so its playlists are frozen. Nothing to do.");
+            return 0;
+        }
+
+        bool apply = args.Flag("--apply");
+        var plans = RewoundPlaylists.Plan(store, report);
+        Console.WriteLine($"Rewound playlists for {report.Year}, from snapshot #{report.Period.EndSnapshotId}:");
+        foreach (var p in plans)
+        {
+            string state = !p.On ? "off" : p.IsStopped ? $"stopped ({p.Row!.Stopped} in iTunes)" : p.IsMade ? "in iTunes" : "not made yet";
+            Console.WriteLine($"  {p.Name}: {p.Songs.Count} songs, {state}{(p.NotInITunes.Count > 0 ? $"; {p.NotInITunes.Count} not in iTunes" : "")}");
+            if (args.Flag("--songs"))
+            {
+                foreach (var s in p.Songs) Console.WriteLine($"      {s.Display}");
+                foreach (var s in p.NotInITunes) Console.WriteLine($"      (not in iTunes) {s.Display}");
+            }
+        }
+        var work = plans.Where(p => p.On && !p.IsStopped).ToList();
+        if (work.Count == 0) { Console.WriteLine("Every playlist is off or stopped."); return 0; }
+        if (!ITunesComReader.IsITunesRunning())
+        {
+            Console.WriteLine("iTunes isn't open, so this is from the Rewind only. Open iTunes and run it again to check each playlist there.");
+            return 0;
+        }
+
+        Console.WriteLine(apply ? "Changing iTunes..." : "Dry run: nothing will be changed.");
+        var write = ITunesRewoundPlaylistWriter.Write(work, RewoundPlaylists.FolderPid(store), apply);
+        var now = DateTimeOffset.Now;
+        if (apply && write.FolderPid != null) RewoundPlaylists.SetFolderPid(store, write.FolderPid);
+        foreach (var r in write.Results)
+        {
+            string what = r.Outcome switch
+            {
+                RewoundPlaylistOutcome.Created => r.DryRun ? $"would be made with {r.Added} songs" : $"made with {r.Added} songs",
+                RewoundPlaylistOutcome.Updated => $"{(r.DryRun ? "would get" : "got")} {r.Added} new songs, {r.Removed} out",
+                RewoundPlaylistOutcome.UpToDate => "already up to date",
+                _ => r.Detail ?? r.Outcome.ToString(),
+            };
+            Console.WriteLine($"  {r.Plan.Name}: {what}{(r.Detail != null && r.Outcome is RewoundPlaylistOutcome.Created ? $" ({r.Detail})" : "")}");
+            foreach (var (s, why) in r.Problems) Console.WriteLine($"      ! {s.Display}: {why}");
+            RewoundPlaylists.Record(store, r, now);
+        }
+        if (write.MadeFolder) Console.WriteLine("Made a \"Rewound\" playlist folder in iTunes.");
+        int problems = write.Results.Count(r => !r.Ok);
+        if (apply)
+        {
+            AppLog.Info($"Rewound playlists {report.Year}: {string.Join(", ", write.Results.GroupBy(r => r.Outcome).Select(g => $"{g.Count()} {g.Key}"))}.");
+            Console.WriteLine("Done. Sync your iPhone in iTunes to get them.");
+        }
+        else Console.WriteLine("Run with --apply to make these changes.");
+        return problems > 0 ? 1 : 0;
     }
 
     static string HealthTitle(HealthIssueKind kind) => kind switch

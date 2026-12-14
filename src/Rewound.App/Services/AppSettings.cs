@@ -8,7 +8,8 @@ namespace Rewound.App.Services;
 public enum AppTheme { System, Light, Dark, LaserShow, StageLights, NightDrive, Daydream, Vinyl, Cassette }
 
 /// <summary>The window's pages. The first seven are Ctrl+1 to Ctrl+7, in this order.</summary>
-public enum Page { Home, Rewind, Snapshots, Health, Settings, Changelog, About, Setup }
+/// <summary>The pages, in the order of their Ctrl+1… shortcuts (the Rewind page maps its own key presses this way).</summary>
+public enum Page { Home, Rewind, Snapshots, Health, Playlists, Settings, Changelog, About, Setup }
 
 /// <summary>
 /// The app's own settings (not the profile's: those live in its database). Saved as JSON in

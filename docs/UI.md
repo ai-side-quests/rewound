@@ -149,7 +149,7 @@ an error banner has a Dismiss link.
   with "Open startup apps" when Windows has it turned off in its startup apps); Take a snapshot when my iPhone connects;
   Remind me to take a start-of-year snapshot; Tell me when my year is ready to rewind, with a month stepper
   (‹ December ›).
-- Later milestones add Rewound playlists, exclusions, updates, export/import and diagnostics.
+- Later milestones add exclusions, updates, export/import and diagnostics.
 
 App settings (theme, window, start page, changelog seen) are kept in `%APPDATA%\Rewound\settings.json`; profile
 settings stay in the profile's database (SPEC §4).
@@ -162,9 +162,10 @@ settings stay in the profile's database (SPEC §4).
 | Rewind | Ctrl+2 | The year's story pages (WebView2), year arrows, Refresh, Save a copy, Finalize year. |
 | Snapshots | Ctrl+3 | Take a snapshot (job pattern) and the history list. |
 | Library health | Ctrl+4 | "Check my library" (job pattern; read only), then the last check's results: when it ran and what it covered, and a card per kind of problem (damaged MP3s, missing files, songs the iPhone can't play, purchases not downloaded, missing details) with a count pill, what to do, and the songs (first 8, then "Show all"). A file that exists has "Show in folder". The damaged MP3s card has "Repair these files…": a dry run of each repair (rows in Results), a confirm dialog, then the repair. Last, "Plays iTunes can't see" (from the latest snapshot, shown whether or not the library was checked): songs whose iPhone copy isn't linked to iTunes', each with "iTunes X → Y" or why it's held back; "Raise these play counts…" runs a dry run in iTunes, asks, then raises them. |
-| Settings | Ctrl+5 | See above. |
-| Changelog | Ctrl+6 | Releases newest first: a version pill, a "Current" pill with a green dot, the date, a title and bullet points. |
-| About | Ctrl+7 | Big icon, name, version pill, tagline, description, credit; "This copy" details with **Copy details**, and links to open the data and log folders. |
+| Playlists | Ctrl+5 | Rewound's own iTunes playlists for this year (job pattern). "Update my playlists" runs a dry run in iTunes (rows in Results), a confirm dialog, then makes or refreshes them. A card per playlist: its name, a status pill (Not made yet / In iTunes, updated MM/DD/YYYY / Renamed or Deleted in iTunes), an on/off switch, what it is and how many songs, the first 5 songs then "Show all", songs left out because iTunes doesn't have them, and "Recreate" for one renamed or deleted in iTunes. A banner when the year is finalized (its playlists are frozen). |
+| Settings | Ctrl+6 | See above. |
+| Changelog | Ctrl+7 | Releases newest first: a version pill, a "Current" pill with a green dot, the date, a title and bullet points. |
+| About | Ctrl+8 | Big icon, name, version pill, tagline, description, credit; "This copy" details with **Copy details**, and links to open the data and log folders. |
 | Theme | Ctrl+T | The theme button. |
 | Help | F1 | How Rewound works (later). |
 

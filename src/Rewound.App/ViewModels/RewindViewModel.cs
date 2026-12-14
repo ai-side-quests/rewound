@@ -164,7 +164,7 @@ public sealed partial class RewindViewModel : PageViewModel
                     PageId = m.GetProperty("id").GetString();
                     break;
                 case "shortcut":
-                    if (int.TryParse(m.GetProperty("key").GetString(), out int n) && n is >= 1 and <= 7) GoTo?.Invoke((Page)(n - 1));
+                    if (int.TryParse(m.GetProperty("key").GetString(), out int n) && n is >= 1 and <= 8) GoTo?.Invoke((Page)(n - 1));
                     break;
                 case "pages":
                     PageIds = [.. m.GetProperty("ids").EnumerateArray().Select(x => x.GetString() ?? "")];

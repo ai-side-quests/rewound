@@ -35,8 +35,14 @@ public sealed class WrappedReport
     public List<SeasonSummary> Seasons { get; init; } = [];
 
     public List<RankedItem> NewDiscoveries { get; init; } = [];
+    /// <summary>The most-played songs by this year's new artists (for the New Discoveries playlist).</summary>
+    public List<RankedItem> NewDiscoverySongs { get; init; } = [];
     /// <summary>Null when there isn't two years of data yet (the page is hidden).</summary>
     public List<RankedItem>? Comebacks { get; init; }
+    /// <summary>The most-played songs by the comeback artists (for the Comebacks playlist); null with <see cref="Comebacks"/>.</summary>
+    public List<RankedItem>? ComebackSongs { get; init; }
+    /// <summary>Songs with many all-time plays but none in the six months before the end snapshot, by all-time plays.</summary>
+    public List<RankedItem> ForgottenFavorites { get; init; } = [];
     public List<RankedItem> MostSkipped { get; init; } = [];
     public List<RankedItem> BestNewAdditions { get; init; } = [];
     public List<ObsessedItem> MostObsessed { get; init; } = [];
