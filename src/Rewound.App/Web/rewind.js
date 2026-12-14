@@ -11,6 +11,8 @@
   const nf1 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
   const N = x => nf.format(Math.round(x));
+  // [a, b, c] -> [a, ', ', b, ' and ', c], for text or elements.
+  const joined = xs => xs.flatMap((x, i) => i === 0 ? [x] : [i === xs.length - 1 ? ' and ' : ', ', x]);
   const count = (n, word, words) => `${N(n)} ${Math.round(n) === 1 ? word : (words || word + 's')}`;
   const pad = n => String(n).padStart(2, '0');
   const date = iso => { const d = new Date(iso); return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`; };
@@ -149,6 +151,8 @@
         ? `Your plays up to ${date(r.period.to)}. Rewound started counting this year, so this first Rewind counts the songs you added in ${year} exactly and shows your older favorites by all-time plays.`
         : `Your plays from ${date(r.period.from)} to ${date(r.period.to)}.`), 2),
       rise(h('p', null, h('span', { class: 'badge' }, sofar ? `So far, as of ${date(r.period.to)}` : 'Year in review')), 3),
+      (r.leftOut || []).length > 0 && rise(h('div', { class: 'aside' },
+        'Leaving out ', ...joined(r.leftOut.map(n => h('b', null, n))), ` (${count(r.leftOutSongs, 'song')}). You can change this in Settings.`), 3),
       h('p', { class: 'fine', style: { 'margin-top': 'auto' } }, 'Press the right arrow, or the button on the right, to start.'),
     ]);
 

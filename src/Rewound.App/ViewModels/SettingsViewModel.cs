@@ -51,6 +51,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             new(CountSource.PhoneOnly, "iPhone only", SetCountSource) { Hint = "For when you also play music in iTunes on this PC and don't want those plays." },
             new(CountSource.ITunesOnly, "iTunes only", SetCountSource) { Hint = "For when the phone isn't part of your listening." },
         ];
+        Exclusions = new ExclusionsEditor(profile);
         _nameTyping.Tick += (_, _) => { _nameTyping.Stop(); SaveName(); };
         _themes.Changed += (_, _) => SyncThemes();
     }
@@ -64,6 +65,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     public IReadOnlyList<Choice<Page>> StartPages { get; }
     public IReadOnlyList<Choice<CountSource>> CountSources { get; }
     public ObservableCollection<PhoneItem> Phones { get; } = [];
+    public ExclusionsEditor Exclusions { get; }
 
     [ObservableProperty] public partial bool ColorThemes { get; set; }
     [ObservableProperty] public partial bool ThemeAnimations { get; set; }
@@ -101,6 +103,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         SyncThemes();
         TrayMode = _settings.Current.TrayMode;
         UpdateTrayNote();
+        _ = Exclusions.Load();
         try
         {
             using var store = _profile.Open();

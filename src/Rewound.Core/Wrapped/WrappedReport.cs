@@ -48,6 +48,10 @@ public sealed class WrappedReport
     public List<ObsessedItem> MostObsessed { get; init; } = [];
     public required DiscoveryTimeline Discovery { get; init; }
 
+    /// <summary>Exclusions in effect (SPEC §6), as they read in a sentence, and how many songs they cover.</summary>
+    public List<string> LeftOut { get; init; } = [];
+    public int LeftOutSongs { get; init; }
+
     /// <summary>Small data-quality footnotes, never errors (SPEC §7).</summary>
     public List<string> Notes { get; init; } = [];
 }

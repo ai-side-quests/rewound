@@ -96,7 +96,8 @@ public sealed partial class RewindViewModel : PageViewModel
                 var ys = snapshots.Select(s => s.TakenAt.LocalDateTime.Year).Distinct().Order().ToList();
                 if (!ys.Contains(year)) year = ys[^1];
                 var source = ProfileSettings.CountSource(store);
-                string k = $"{year}|{snapshots[^1].Id}|{source}";
+                // Exclusions change the stats too, so they're part of what the Rewind was built for.
+                string k = $"{year}|{snapshots[^1].Id}|{source}|{string.Join(";", store.Exclusions().Select(e => $"{e.Kind}:{e.Value}"))}";
                 if (!force && k == builtFor) return (ys, _report, k, null);
                 var r = new WrappedBuilder(store).Build(new WrappedOptions { Year = year, CountSource = source });
                 return (ys, r, k, store.FinalizedReport(year)?.GeneratedAt);

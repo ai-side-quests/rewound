@@ -96,6 +96,54 @@
                 </StackPanel>
             </Border>
 
+            <!-- ===== Exclusions ===== -->
+            <Border Style="{StaticResource PageCard}" DataContext="{Binding Exclusions}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Left out of your stats"/>
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,12"
+                               Text="Leave a playlist, artist or song out of your Rewind, its top lists, Rewound playlists (at their next update) and anything you share. Handy for a Christmas playlist. Nothing in iTunes or on your iPhone changes, and you can bring it back any time."/>
+
+                    <ItemsControl ItemsSource="{Binding Kinds}" ItemTemplate="{StaticResource ChoiceButton}" ItemsPanel="{StaticResource Flow}" Focusable="False"/>
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" MaxWidth="520" HorizontalAlignment="Left" Width="520"
+                             AutomationProperties.Name="Find something to leave out"/>
+                    <TextBlock Style="{StaticResource Hint}" Text="{Binding Placeholder}" Margin="0,4,0,0"/>
+                    <ItemsControl ItemsSource="{Binding Matches}" Focusable="False" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource TableRow}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Leave out" Margin="16,0,0,0" Command="{Binding ActCommand}"/>
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding Detail}" Margin="16,0,0,0" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource Caption}" Text="{Binding MatchNote}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding HasMatchNote, Converter={StaticResource Visible}}"/>
+
+                    <TextBlock Text="Left out now" FontWeight="SemiBold" Margin="0,18,0,4"/>
+                    <TextBlock Style="{StaticResource Caption}" Text="{Binding SummaryText}"/>
+                    <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="0,6,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource TableRow}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Bring back" Margin="16,0,0,0" Command="{Binding ActCommand}"/>
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding Detail}" Margin="16,0,0,0" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
+                                        <Border DockPanel.Dock="Left" Style="{StaticResource Pill}" Tag="info" Margin="0,0,10,0" MinWidth="64">
+                                            <TextBlock Text="{Binding KindText}" HorizontalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Display}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
             <!-- ===== Phones ===== -->
             <Border Style="{StaticResource PageCard}">
                 <StackPanel>

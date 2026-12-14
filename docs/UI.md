@@ -149,7 +149,11 @@ an error banner has a Dismiss link.
   with "Open startup apps" when Windows has it turned off in its startup apps); Take a snapshot when my iPhone connects;
   Remind me to take a start-of-year snapshot; Tell me when my year is ready to rewind, with a month stepper
   (‹ December ›).
-- Later milestones add exclusions, updates, export/import and diagnostics.
+- **Left out of your stats** (SPEC §11 Exclusions): Playlist / Artist / Song radio buttons, a search box (matches show
+  after a short pause, up to 8, each with a "Leave out" link; Rewound's own playlists and anything already left out
+  aren't offered), then "Left out now": a kind pill, the name, how many songs it covers and a "Bring back" link.
+  The Rewind page builds again when the list changes.
+- Later milestones add updates, export/import and diagnostics.
 
 App settings (theme, window, start page, changelog seen) are kept in `%APPDATA%\Rewound\settings.json`; profile
 settings stay in the profile's database (SPEC §4).

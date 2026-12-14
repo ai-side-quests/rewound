@@ -7,6 +7,12 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.7.0", new DateOnly(2026, 12, 13), "Leave things out",
+        [
+            "Settings has a new card, Left out of your stats: leave a playlist (say, Christmas), an artist or a song out of your Rewind, its top lists, your Rewound playlists (at their next update) and anything you share. Type a few letters, click Leave out; click Bring back to undo.",
+            "Nothing in iTunes or on your iPhone changes, and the plays are still saved, so bringing something back puts its plays right back in.",
+            "While something is left out, the first page of your Rewind says what, so it's never a surprise.",
+        ]),
         new("0.6.0", new DateOnly(2026, 12, 13), "Rewound playlists",
         [
             "A new Playlists page (Ctrl+5) turns your Rewind into real iTunes playlists in a \"Rewound\" folder: Top 50, Most Obsessed, Year by Month, New Discoveries, Comebacks, Forgotten Favorites and (if you switch it on) Most Skipped. iTunes' sync puts them on your iPhone.",

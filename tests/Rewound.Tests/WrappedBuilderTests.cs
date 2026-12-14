@@ -97,7 +97,9 @@ public class WrappedBuilderTests
         var r = Build(store, 2026);
         Assert.Equal(10, r.Totals.Plays);
         Assert.DoesNotContain(r.TopArtists, a => a.Title == "Xmas Band");
-        Assert.Contains(r.Notes, n => n.Contains("excluded"));
+        Assert.Equal(["Xmas Band"], r.LeftOut);
+        Assert.Equal(1, r.LeftOutSongs);
+        Assert.Contains(r.Notes, n => n.Contains("Left out, as set in Settings: Xmas Band (1 song)"));
     }
 
     [Fact]

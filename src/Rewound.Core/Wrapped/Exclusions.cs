@@ -14,13 +14,17 @@ public sealed class Exclusions
 
     public IReadOnlyCollection<long> TrackIds => _tracks;
 
+    /// <summary>What's left out, as it reads in a sentence: "the Christmas playlist", "Some Band", "“Some Song”".</summary>
+    public IReadOnlyList<string> Names { get; private init; } = [];
+
     public bool IsExcluded(long trackId) => _tracks.Contains(trackId);
 
     public static Exclusions Resolve(RewoundStore store, IReadOnlyDictionary<long, TrackRow> tracks)
     {
         var rows = store.Exclusions();
-        var result = new Exclusions();
-        if (rows.Count == 0) return result;
+        if (rows.Count == 0) return new Exclusions();
+        var byKey = tracks.Values.GroupBy(t => t.Key, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var result = new Exclusions { Names = rows.Select(r => Name(r, tracks, byKey)).ToList() };
 
         var artists = rows.Where(r => r.Kind == ExclusionKinds.Artist).Select(r => TrackKey.Normalize(r.Value)).ToHashSet();
         var keys = rows.Where(r => r.Kind == ExclusionKinds.Track).Select(r => r.Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -36,5 +40,23 @@ public sealed class Exclusions
             foreach (var p in store.LatestPlaylists().Where(p => playlistNames.Contains(p.Name)))
                 foreach (var id in p.TrackIds) result._tracks.Add(id);
         return result;
+    }
+
+    static string Name(ExclusionRow r, IReadOnlyDictionary<long, TrackRow> tracks, Dictionary<string, TrackRow> byKey)
+    {
+        string v = r.Value.Trim();
+        switch (r.Kind)
+        {
+            case ExclusionKinds.Playlist: return $"the {v} playlist";
+            case ExclusionKinds.Artist:
+                // Stored as typed; show the library's spelling when there is one.
+                var n = TrackKey.Normalize(v);
+                return tracks.Values.FirstOrDefault(t => TrackKey.Normalize(t.Artist) == n)?.Artist
+                       ?? tracks.Values.FirstOrDefault(t => TrackKey.Normalize(t.AlbumArtist) == n)?.AlbumArtist ?? v;
+            default:
+                var t = byKey.GetValueOrDefault(v)
+                        ?? (v.StartsWith("id:") && long.TryParse(v[3..], out var id) ? tracks.GetValueOrDefault(id) : null);
+                return t is null ? "a song no longer in your library" : $"“{t.Title}”";
+        }
     }
 }

@@ -253,7 +253,8 @@ public sealed class WrappedBuilder(RewoundStore store)
         if (impossible.Count > 0)
             notes.Add($"{impossible.Count} {(impossible.Count == 1 ? "song's count" : "songs' counts")} jumped by more plays than could fit in the time ({impossible.Sum(c => c.ImpossiblePlays):N0} in all), " +
                       "usually a damaged file your phone skips through, so those plays aren't counted.");
-        if (exclusions.TrackIds.Count > 0) notes.Add($"{exclusions.TrackIds.Count} excluded songs are left out.");
+        if (exclusions.Names.Count > 0)
+            notes.Add($"Left out, as set in Settings: {Join(exclusions.Names)} ({exclusions.TrackIds.Count:N0} {(exclusions.TrackIds.Count == 1 ? "song" : "songs")}).");
 
         return new WrappedReport
         {
@@ -282,6 +283,8 @@ public sealed class WrappedBuilder(RewoundStore store)
             BestNewAdditions = bestNew,
             MostObsessed = obsessed,
             Discovery = discovery,
+            LeftOut = exclusions.Names.ToList(),
+            LeftOutSongs = exclusions.TrackIds.Count,
             Notes = notes,
         };
     }
@@ -397,6 +400,10 @@ public sealed class WrappedBuilder(RewoundStore store)
             .OrderBy(s => Math.Abs((s.TakenAt - newYear).TotalDays))
             .ThenBy(s => s.TakenAt)
             .FirstOrDefault();
+
+    /// <summary>"a", "a and b", "a, b and c".</summary>
+    static string Join(IReadOnlyList<string> items) =>
+        items.Count <= 1 ? string.Concat(items) : $"{string.Join(", ", items.Take(items.Count - 1))} and {items[^1]}";
 
     static DateTimeOffset Local(TimeZoneInfo tz, int year, int month, int day)
     {

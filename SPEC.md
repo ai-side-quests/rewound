@@ -126,7 +126,7 @@ If ≥ 60% of tracks with plays drop at once, or the phone's UDID / library ID c
 - **All-time:** everything Rewound has observed.
 
 ### Exclusions
-Settings → Exclusions: exclude playlists (all tracks in them), artists, or individual tracks from all stats and share files. Seasonal toggle example: "Exclude my Christmas playlist".
+Settings → Exclusions: exclude playlists (all tracks in them), artists, or individual tracks from all stats and share files. Seasonal toggle example: "Exclude my Christmas playlist". In the app it's the "Left out of your stats" card: pick a kind, type a few letters, pick a match; each exclusion has a "Bring back". Rewound's own playlists can't be excluded. Plays are still recorded, so removing an exclusion restores them.
 
 ## 7. The Wrapped ("Rewind")
 
