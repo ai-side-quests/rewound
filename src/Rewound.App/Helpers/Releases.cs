@@ -14,6 +14,7 @@ public static class Releases
             "Each friend gets a taste match (mostly your artists, partly your songs), the artists you both love, the songs you both play and each of your #1s. With 3 or more of you there's a group card too: a minutes leaderboard, the group anthem, the best match, the most unique taste and your shared favorites.",
             "Share on the Friends page makes images of all of it, for a story or a post, just like the Rewind's.",
             "Settings, Changelog and About moved to Ctrl+7, Ctrl+8 and Ctrl+9.",
+            "If iTunes takes about 5 minutes to open because \"Sync with this iPhone over Wi-Fi\" is on and Apple's Bonjour service isn't installed, Library health (and the first-run checks) now say so, and how to fix it.",
         ]),
         new("0.7.0", new DateOnly(2026, 12, 13), "Share images, and leaving things out",
         [

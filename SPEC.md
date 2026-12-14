@@ -57,6 +57,7 @@ Keep the installed footprint small and dependencies few; no heavy third-party UI
 ### First-run checks (wizard)
 1. **iTunes installed?** Check for iTunes (`HKLM\SOFTWARE\Apple Computer, Inc.\iTunes` or `iTunes.exe` under Program Files) **and** the *Apple Mobile Device Service*. If missing, explain and open `https://www.apple.com/itunes/download/win64` (desktop installer, not Microsoft Store).
 2. **Conflicting Apple apps?** If the Store apps **Apple Music**, **Apple Devices** or **Apple TV** are installed (`Get-AppxPackage AppleInc.*`), warn clearly: they restrict iTunes to podcasts/audiobooks. Offer to open Settings > Apps. (See NOTES §1.)
+   - **Slow iTunes start:** if "Sync with this iPhone over Wi-Fi" is on for any device (`MobileDeviceWakeupTokens` in iTunes' `com.apple.iTunes.plist`, Store or desktop) and the *Bonjour Service* isn't installed, warn that iTunes will take about 5 minutes to open and how to turn Wi-Fi sync off (NOTES §6). Also shown as a banner on Library health. Built: `Rewound.Core/Diagnostics/WifiSyncCheck.cs` (with a minimal binary plist reader).
 3. **Profile:** name (e.g. "Alex"), data folder (default `Documents\Rewound`), link phone (plug in → shows device name → "This is my phone").
 4. **First snapshot** + optional **migration** from the prototype (see §12).
 5. **Library health scan** (see §10), optional.

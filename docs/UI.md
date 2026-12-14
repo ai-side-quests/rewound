@@ -119,7 +119,8 @@ Soft variants are the base color at about 12–20% opacity (about 15% in dark th
   marks setup done without showing it. Settings has "Run setup again".
 - The window gives setup the whole page area (the rail steps aside); a step list on the left, Back and Next below.
 - Steps: Welcome; iTunes (iTunes installed, Desktop or Store; Apple's iPhone connection answering on its port;
-  none of Apple Music, Apple Devices or Apple TV installed); About you (name, data folder); Your iPhone (link);
+  none of Apple Music, Apple Devices or Apple TV installed; a warning when Wi-Fi sync will make iTunes take about 5
+  minutes to open, NOTES §6); About you (name, data folder); Your iPhone (link);
   MyRewound data (only when that folder exists); First snapshot. Every step can be skipped.
 - Nothing makes the profile's database before "About you" (the status bar waits for it).
 
@@ -196,7 +197,7 @@ settings stay in the profile's database (SPEC §4).
 | Home | Ctrl+1 | This year so far, the phone/iTunes state, last snapshot, and "Take a snapshot". |
 | Rewind | Ctrl+2 | The year's story pages (WebView2), year arrows, Share (images), Refresh, Save a copy, Finalize year. |
 | Snapshots | Ctrl+3 | Take a snapshot (job pattern) and the history list. |
-| Library health | Ctrl+4 | "Check my library" (job pattern; read only), then the last check's results: when it ran and what it covered, and a card per kind of problem (damaged MP3s, missing files, songs the iPhone can't play, purchases not downloaded, missing details) with a count pill, what to do, and the songs (first 8, then "Show all"). A file that exists has "Show in folder". The damaged MP3s card has "Repair these files…": a dry run of each repair (rows in Results), a confirm dialog, then the repair. Last, "Plays iTunes can't see" (from the latest snapshot, shown whether or not the library was checked): songs whose iPhone copy isn't linked to iTunes', each with "iTunes X → Y" or why it's held back; "Raise these play counts…" runs a dry run in iTunes, asks, then raises them. |
+| Library health | Ctrl+4 | "Check my library" (job pattern; read only); a warning banner when Wi-Fi sync will make iTunes take about 5 minutes to open (NOTES §6; `--slow-itunes` shows it in screenshot mode); then the last check's results: when it ran and what it covered, and a card per kind of problem (damaged MP3s, missing files, songs the iPhone can't play, purchases not downloaded, missing details) with a count pill, what to do, and the songs (first 8, then "Show all"). A file that exists has "Show in folder". The damaged MP3s card has "Repair these files…": a dry run of each repair (rows in Results), a confirm dialog, then the repair. Last, "Plays iTunes can't see" (from the latest snapshot, shown whether or not the library was checked): songs whose iPhone copy isn't linked to iTunes', each with "iTunes X → Y" or why it's held back; "Raise these play counts…" runs a dry run in iTunes, asks, then raises them. |
 | Playlists | Ctrl+5 | Rewound's own iTunes playlists for this year (job pattern). "Update my playlists" runs a dry run in iTunes (rows in Results), a confirm dialog, then makes or refreshes them. A card per playlist: its name, a status pill (Not made yet / In iTunes, updated MM/DD/YYYY / Renamed or Deleted in iTunes), an on/off switch, what it is and how many songs, the first 5 songs then "Show all", songs left out because iTunes doesn't have them, and "Recreate" for one renamed or deleted in iTunes. A banner when the year is finalized (its playlists are frozen). |
 | Friends | Ctrl+6 | See "Friends" above. |
 | Settings | Ctrl+7 | See above. |

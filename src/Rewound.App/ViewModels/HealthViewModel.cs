@@ -153,8 +153,15 @@ public sealed partial class HealthViewModel : JobViewModel
 
     public override void Shown() { if (!IsRunning) Load(); }
 
+    /// <summary>Wi-Fi sync is on with no Bonjour, so iTunes waits about 5 minutes at every start (NOTES §6).</summary>
+    [ObservableProperty] public partial bool ITunesSlowToOpen { get; set; }
+    public string SlowStartTitle => SetupChecks.SlowStartTitle;
+    public string SlowStartAdvice => SetupChecks.SlowStartAdvice;
+    [RelayCommand] static void GetBonjour() => Shell.Open(SetupChecks.BonjourDownload);
+
     void Load()
     {
+        ITunesSlowToOpen = WifiSyncCheck.SlowStartDevices() > 0;
         _ = LoadPlays();
         Groups.Clear();
         var report = HealthReport.Load(_profile.DataFolder);

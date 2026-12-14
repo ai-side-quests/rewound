@@ -169,6 +169,15 @@ Read this before implementing. Each item cost real time to discover.
 - PowerShell 5.1 is the default shell. Paths have spaces, and Documents may be on another drive.
 - iTunes "Share iTunes Library XML with other applications" (Edit > Preferences > Advanced) produces
   `iTunes Library.xml`. That's a useful fallback when COM isn't available.
+- **iTunes (Microsoft Store version) taking ~5 minutes to open** (seen 12/2026): every launch sat for exactly
+  4 min 41 s with no window and no CPU, whether or not the phone was plugged in. Apple's log
+  (`%LOCALAPPDATA%\Packages\AppleInc.iTunes_*\LocalCache\Roaming\Apple Computer\Logs\asl.*.log`) shows the gap
+  right after `_MobileDeviceLibraryInitRoutine`. Thread stacks showed the main thread in
+  `MobileDevice!AMDeviceWakeupOperationSchedule` → `dnssd!DNSServiceResolve` → `connect`: with "Sync with this
+  iPhone over Wi-Fi" on, iTunes tries to wake the phone through Bonjour at startup, and the Store iTunes doesn't
+  install the Bonjour service, so the connection retries until it times out. Unticking Wi-Fi sync fixed it
+  (launch in seconds). Installing Apple's Bonjour service (Bonjour Print Services for Windows,
+  https://support.apple.com/en-us/106380 as of 12/2026) may also work for people who need Wi-Fi sync (untested). Anything that starts iTunes, including COM automation, waits the same 4:41.
 
 ## 7. Prototype behaviour to keep
 

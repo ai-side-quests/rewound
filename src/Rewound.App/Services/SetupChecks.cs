@@ -17,11 +17,20 @@ public sealed record CheckResult(string Title, string Detail, CheckState State, 
 
 /// <summary>
 /// The first-run checks (SPEC §3): is iTunes installed, is Apple's iPhone connection running, and are any of the
-/// Store apps installed that take over iTunes (NOTES §1). Only looks; changes nothing.
+/// Store apps installed that take over iTunes (NOTES §1), and whether Wi-Fi sync will make iTunes slow to open
+/// (NOTES §6). Only looks; changes nothing.
 /// </summary>
 public static class SetupChecks
 {
     public const string ITunesDownload = "https://www.apple.com/itunes/download/win64";
+
+    public const string SlowStartTitle = "iTunes takes about 5 minutes to open";
+    public const string SlowStartAdvice =
+        "\u201cSync with this iPhone over Wi-Fi\u201d is on, and Apple's Bonjour service isn't installed, so every time iTunes starts it spends almost 5 minutes looking for your iPhone on Wi-Fi before its window opens. " +
+        "To fix it, plug in your iPhone, click its icon in iTunes, and on Summary untick \u201cSync with this iPhone over Wi-Fi\u201d, then click Apply. Syncing with the cable works as before. " +
+        "To keep Wi-Fi sync instead, installing Apple's Bonjour service may fix it.";
+    /// <summary>Apple's Bonjour download page (Bonjour Print Services for Windows). Apple may move it.</summary>
+    public const string BonjourDownload = "https://support.apple.com/en-us/106380";
     const string InstalledApps = "ms-settings:appsfeatures";
     const string DeviceService = "Apple Mobile Device Service";
 
@@ -76,6 +85,8 @@ public static class SetupChecks
             : new($"{Join(conflicts)} {(conflicts.Count == 1 ? "is" : "are")} installed",
                 $"While {(conflicts.Count == 1 ? "it is" : "they are")}, iTunes only shows podcasts and audiobooks, so Rewound can't read your music. Uninstall {(conflicts.Count == 1 ? "it" : "them")} in Settings > Apps > Installed apps, then check again. Your music files aren't touched.",
                 CheckState.Bad, "Open Installed apps", InstalledApps));
+
+        if (WifiSyncCheck.SlowStartDevices() > 0) results.Add(new(SlowStartTitle, SlowStartAdvice, CheckState.Warn, "Get Bonjour from Apple", BonjourDownload));
         return results;
     }
 

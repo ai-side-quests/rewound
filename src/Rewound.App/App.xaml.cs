@@ -19,6 +19,7 @@ namespace Rewound.App;
 /// --share &lt;folder&gt; (with --page rewind: every share image, both sizes, saved in the folder),
 /// --share-panel story|square (with --page rewind or friends: the share panel open).
 /// On the Friends page, --share saves the comparison cards the share panel draws.
+/// --slow-itunes (with --screenshot): show the "iTunes takes about 5 minutes to open" warning as if it applied.
 /// --tray: started with Windows; in tray mode the window stays hidden until the tray icon is clicked.
 /// </summary>
 public partial class App : Application
@@ -39,6 +40,7 @@ public partial class App : Application
         bool fromStartup = args.Contains(StartWithWindows.TrayArgument);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
+        if (screenshot != null && args.Contains("--slow-itunes")) WifiSyncCheck.Pretend = true;
         var settings = _settings = new SettingsStore(Option("--settings"));
         if (screenshot is null)
         {
