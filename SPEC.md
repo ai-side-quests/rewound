@@ -273,6 +273,11 @@ Scan (on demand, and summarized after each sync):
   counting, Wrapped data), `Rewound.Cli` (command line), `Rewound.App` (WPF app); tests under `tests/` (xUnit).
   Plus `installer/rewound.iss`, `.github/workflows/release.yml`, `README.md`, `LICENSE` (MIT), `SPEC.md`, `NOTES.md`.
 - **GitHub Actions** on tag `v*`: `windows-latest` → `dotnet test` → `dotnet publish` (self-contained, win-x64) → Inno Setup (`iscc`) → attach `Rewound-Setup-x.y.z.exe` to the Release.
+  - Built: `.github/workflows/release.yml`. The tag must match `<Version>` in `Rewound.App.csproj` or the run fails;
+    the Release is titled "Rewound x.y.z", its notes come from the version's entry in `Releases.cs` (the in-app
+    changelog) via `installer/release-notes.ps1`, and it isn't marked pre-release (the updater reads `releases/latest`).
+    Run by hand (workflow_dispatch) it only builds and keeps the installer on the run for 7 days.
+  - Releasing: bump `<Version>`, add the `Releases.cs` entry, commit, then `git tag vX.Y.Z` and push the tag.
 - `.gitignore` must exclude build output, any data folders, `*.sqlitedb`, `*.rewound`, Spotify exports, `pulls/`.
 - **Commit identity:** set locally for this repo (`git config user.name/user.email`, not global), using the owner's GitHub noreply address.
 

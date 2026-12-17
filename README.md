@@ -64,6 +64,9 @@ To build the installer you also need [Inno Setup 6](https://jrsoftware.org/isinf
 (`winget install JRSoftware.InnoSetup`). Then `installer\build.ps1` publishes the app and writes
 `installer\Output\Rewound-Setup-<version>.exe`.
 
+Releases are built by GitHub Actions ([release.yml](.github/workflows/release.yml)) when a `vX.Y.Z` tag
+matching the app's version is pushed.
+
 ## License
 
 [MIT](LICENSE)

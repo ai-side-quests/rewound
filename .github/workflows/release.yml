@@ -1,0 +1,65 @@
+# Builds Rewound's installer and publishes it (SPEC §13).
+# - Pushing a tag vX.Y.Z (matching <Version> in Rewound.App.csproj): test, build, and create the GitHub Release
+#   "Rewound X.Y.Z" with Rewound-Setup-X.Y.Z.exe and notes from the in-app changelog. The updater reads it.
+# - Run by hand (Actions > Release > Run workflow): the same build, but the installer is only kept on the run for
+#   a week, and nothing is released. For checking the build.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content src/Rewound.App/Rewound.App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
+            throw "Tag $env:GITHUB_REF_NAME doesn't match <Version> $v in Rewound.App.csproj."
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Release notes
+        shell: pwsh
+        run: ./installer/release-notes.ps1 -Version ${{ steps.version.outputs.version }} | Out-File notes.md -Encoding utf8
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        shell: pwsh
+        run: ./installer/build.ps1
+
+      - name: Keep the installer on the run (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rewound-Setup-${{ steps.version.outputs.version }}
+          path: installer/Output/Rewound-Setup-${{ steps.version.outputs.version }}.exe
+          retention-days: 7
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          gh release create $env:GITHUB_REF_NAME "installer/Output/Rewound-Setup-$v.exe" --title "Rewound $v" --notes-file notes.md
