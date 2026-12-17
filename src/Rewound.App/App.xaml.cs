@@ -21,10 +21,15 @@ namespace Rewound.App;
 /// On the Friends page, --share saves the comparison cards the share panel draws.
 /// --slow-itunes (with --screenshot): show the "iTunes takes about 5 minutes to open" warning as if it applied.
 /// --tray: started with Windows; in tray mode the window stays hidden until the tray icon is clicked.
+/// --tray-mode on|off: turn tray mode (and starting with Windows) on or off for this copy, then quit without a
+/// window. The installer's "Run Rewound in the system tray when Windows starts" checkbox uses it.
 /// </summary>
 public partial class App : Application
 {
     SingleInstance? _instance;
+    /// <summary>Held while Rewound runs, so the installer can ask for it to be closed first (AppMutex in rewound.iss).</summary>
+    Mutex? _running;
+    public const string RunningMutex = "Rewound-App-Running";
     TrayIcon? _tray;
     MainWindow? _window;
     MainViewModel? _main;
@@ -42,8 +47,15 @@ public partial class App : Application
 
         if (screenshot != null && args.Contains("--slow-itunes")) WifiSyncCheck.Pretend = true;
         var settings = _settings = new SettingsStore(Option("--settings"));
+        if (screenshot is null && Option("--tray-mode") is "on" or "off")
+        {
+            ApplyTrayMode(settings, Option("--tray-mode") == "on");
+            Shutdown();
+            return;
+        }
         if (screenshot is null)
         {
+            _running = new Mutex(false, RunningMutex);
             // Already running: that one shows its window (unless this is Windows starting us again), and this one ends.
             _instance = SingleInstance.Claim(settings.FilePath, signal: !fromStartup, () => Dispatcher.BeginInvoke(() => ShowWindow()));
             if (_instance is null) { Shutdown(); return; }
@@ -114,6 +126,17 @@ public partial class App : Application
         main.Automation.Start();
     }
 
+    /// <summary>
+    /// For the installer: the same as the Settings switch (the setting, and the Run value pointing at this exe),
+    /// without opening anything. The next start picks up the tray icon.
+    /// </summary>
+    static void ApplyTrayMode(SettingsStore settings, bool on)
+    {
+        if (!StartWithWindows.Set(on)) return;
+        settings.Current.TrayMode = on;
+        settings.Save();
+    }
+
     bool _showingError;
     readonly HashSet<string> _shownErrors = [];
 
@@ -142,6 +165,7 @@ public partial class App : Application
         _main?.Automation.Stop();
         _tray?.Dispose();
         _instance?.Dispose();
+        _running?.Dispose();
         base.OnExit(e);
     }
 

@@ -49,10 +49,19 @@ Keep the installed footprint small and dependencies few; no heavy third-party UI
 ## 3. Install, first run, updates
 
 ### Installer (Inno Setup)
-- Per-user install, no admin prompt: `PrivilegesRequired=lowest`, install to `{localappdata}\Programs\Rewound`.
+- System-wide install (owner's choice, 12/2026): `PrivilegesRequired=admin`, install to `Program Files\Rewound`,
+  Start Menu entry for all users. Starting with Windows stays per user (HKCU `Run`), so setup sets it as the person
+  who started setup (`ExecAsOriginalUser`), and "Open Rewound now" runs as them too. Updates show a UAC prompt.
 - Start Menu shortcut, uninstaller registered in Settings > Apps, fixed `AppId` so new versions upgrade in place.
 - Final page checkbox: **"Run Rewound in the system tray when Windows starts"** (HKCU `Run` key). Same toggle in Settings.
 - Unsigned. README must explain SmartScreen: *More info → Run anyway*.
+- Built: `installer/rewound.iss` and `installer/build.ps1` (reads `<Version>` from `Rewound.App.csproj`, publishes
+  self-contained win-x64 to `publish/app`, runs ISCC). About 52 MB. The final-page checkbox runs
+  `Rewound.exe --tray-mode on|off`, which sets the tray-mode setting and the Run value the same way Settings does,
+  then quits; on an upgrade it starts out showing the current state. `AppMutex=Rewound-App-Running` (held by the
+  app while it runs) makes setup and the uninstaller ask for Rewound to be closed. Uninstalling removes the Run
+  value (if it points at this copy) and the WebView2 cache (`%LocalAppData%\Rewound\WebView2`); the data folder
+  and settings stay.
 
 ### First-run checks (wizard)
 1. **iTunes installed?** Check for iTunes (`HKLM\SOFTWARE\Apple Computer, Inc.\iTunes` or `iTunes.exe` under Program Files) **and** the *Apple Mobile Device Service*. If missing, explain and open `https://www.apple.com/itunes/download/win64` (desktop installer, not Microsoft Store).

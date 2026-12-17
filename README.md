@@ -7,7 +7,7 @@ over time and turns them into a year-in-review recap, like Spotify Wrapped but w
 It also turns your year into real playlists on your phone, finds what keeps songs from playing or being
 counted, and lets friends compare their years, including friends who use Spotify.
 
-> **Status:** early development. Nothing to install yet.
+> **Status:** early development. No release yet; the installer below arrives with the first one.
 
 ## What it will do
 
@@ -24,10 +24,22 @@ counted, and lets friends compare their years, including friends who use Spotify
 ## Requirements
 
 - Windows 10 or 11 (64-bit)
-- **iTunes for Windows**, installed from [apple.com](https://www.apple.com/itunes/download/win64), not the
-  Microsoft Store. The Store apps Apple Music, Apple Devices and Apple TV stop iTunes from managing music,
-  so Rewound works only with iTunes.
+- **iTunes for Windows**, from [apple.com](https://www.apple.com/itunes/download/win64) or the Microsoft
+  Store. Don't install Apple's newer Store apps (Apple Music, Apple Devices, Apple TV): while they're
+  installed, iTunes only manages podcasts and audiobooks, and Rewound needs iTunes to manage your music.
 - An iPhone you sync with iTunes (by cable or Wi-Fi)
+
+## Install
+
+1. Download `Rewound-Setup-x.y.z.exe` from the [latest release](https://github.com/ai-side-quests/rewound/releases/latest).
+2. Run it. It installs for everyone on the PC into `Program Files\Rewound` (Windows asks for permission), adds
+   Rewound to the Start menu, and can start Rewound in the system tray with Windows. Starting with Windows is
+   per person: each person turns it on or off for themselves.
+3. **Windows SmartScreen** may say "Windows protected your PC", because the installer isn't code-signed
+   (signing costs money every year). Click **More info**, then **Run anyway**.
+
+New versions install over the old one. Uninstall from Settings > Apps > Installed apps; your data
+(`Documents\Rewound`) and settings are kept.
 
 ## Privacy
 
@@ -47,6 +59,10 @@ Built with C# and .NET 10. You need the [.NET 10 SDK](https://dotnet.microsoft.c
 dotnet build
 dotnet test
 ```
+
+To build the installer you also need [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+(`winget install JRSoftware.InnoSetup`). Then `installer\build.ps1` publishes the app and writes
+`installer\Output\Rewound-Setup-<version>.exe`.
 
 ## License
 
