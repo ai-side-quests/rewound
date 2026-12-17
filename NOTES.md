@@ -176,8 +176,13 @@ Read this before implementing. Each item cost real time to discover.
   `MobileDevice!AMDeviceWakeupOperationSchedule` → `dnssd!DNSServiceResolve` → `connect`: with "Sync with this
   iPhone over Wi-Fi" on, iTunes tries to wake the phone through Bonjour at startup, and the Store iTunes doesn't
   install the Bonjour service, so the connection retries until it times out. Unticking Wi-Fi sync fixed it
-  (launch in seconds). Installing Apple's Bonjour service (Bonjour Print Services for Windows,
-  https://support.apple.com/en-us/106380 as of 12/2026) may also work for people who need Wi-Fi sync (untested). Anything that starts iTunes, including COM automation, waits the same 4:41.
+  (launch in seconds). Installing Apple's Bonjour service (Bonjour Print Services for Windows 2.0.2,
+  https://support.apple.com/en-us/106380 as of 12/2026) also fixes it with Wi-Fi sync left on: iTunes got past
+  that step in 1 s. But with Windows 11's LSA protection on (`HKLM\SYSTEM\CurrentControlSet\Control\Lsa`
+  `RunAsPPL`), every boot shows "This module is blocked from loading into the Local Security Authority" for
+  `Program Files\Bonjour\mdnsNSP.dll` (Bonjour's 2010 name-service add-on, which only lets other apps look up
+  `.local` names). The Bonjour service itself still runs and iTunes talks to it directly, so ticking "Don't show this
+  message again" is enough. Don't turn LSA protection off for it. Anything that starts iTunes, including COM automation, waits the same 4:41.
 
 ## 7. Prototype behaviour to keep
 

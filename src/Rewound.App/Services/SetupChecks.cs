@@ -28,7 +28,7 @@ public static class SetupChecks
     public const string SlowStartAdvice =
         "\u201cSync with this iPhone over Wi-Fi\u201d is on, and Apple's Bonjour service isn't installed, so every time iTunes starts it spends almost 5 minutes looking for your iPhone on Wi-Fi before its window opens. " +
         "To fix it, plug in your iPhone, click its icon in iTunes, and on Summary untick \u201cSync with this iPhone over Wi-Fi\u201d, then click Apply. Syncing with the cable works as before. " +
-        "To keep Wi-Fi sync instead, installing Apple's Bonjour service may fix it.";
+        "To keep Wi-Fi sync, install Apple's Bonjour service instead; that fixes it too. Windows 11 may then show \u201cThis module is blocked from loading into the Local Security Authority\u201d about mdnsNSP.dll at startup: iTunes doesn't need that part, so you can tick \u201cDon't show this message again\u201d.";
     /// <summary>Apple's Bonjour download page (Bonjour Print Services for Windows). Apple may move it.</summary>
     public const string BonjourDownload = "https://support.apple.com/en-us/106380";
     const string InstalledApps = "ms-settings:appsfeatures";
