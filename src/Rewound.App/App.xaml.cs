@@ -20,6 +20,8 @@ namespace Rewound.App;
 /// --share-panel story|square (with --page rewind or friends: the share panel open).
 /// On the Friends page, --share saves the comparison cards the share panel draws.
 /// --slow-itunes (with --screenshot): show the "iTunes takes about 5 minutes to open" warning as if it applied.
+/// --update &lt;version&gt; (with --screenshot): show that version as available, without asking GitHub.
+/// --updated: an update was just installed (the installer reopens Rewound with it): open on the Changelog.
 /// --tray: started with Windows; in tray mode the window stays hidden until the tray icon is clicked.
 /// --tray-mode on|off: turn tray mode (and starting with Windows) on or off for this copy, then quit without a
 /// window. The installer's "Run Rewound in the system tray when Windows starts" checkbox uses it.
@@ -46,6 +48,10 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
         if (screenshot != null && args.Contains("--slow-itunes")) WifiSyncCheck.Pretend = true;
+        if (screenshot != null && Rewound.Core.Updates.UpdateCheck.ParseVersion(Option("--update")) is { } pretend)
+            Updater.Pretend = new(pretend, $"v{pretend}", $"Rewound {pretend}", AppInfo.RepoUrl + "/releases",
+                $"{AppInfo.RepoUrl}/releases/download/v{pretend}/Rewound-Setup-{pretend}.exe", $"Rewound-Setup-{pretend}.exe",
+                54_321_000, null, DateTimeOffset.Now);
         var settings = _settings = new SettingsStore(Option("--settings"));
         if (screenshot is null && Option("--tray-mode") is "on" or "off")
         {
@@ -94,7 +100,10 @@ public partial class App : Application
         // First run: setup, unless Rewound already has a profile here (then it isn't needed).
         bool firstRun = !settings.Current.SetupDone && !profile.Exists;
         if (!settings.Current.SetupDone && !firstRun) { settings.Current.SetupDone = true; settings.Save(); }
-        main.Go(Enum.TryParse<Page>(Option("--page"), true, out var p) ? p : firstRun ? Page.Setup : settings.Current.StartPage);
+        main.Go(Enum.TryParse<Page>(Option("--page"), true, out var p) ? p
+            : firstRun ? Page.Setup
+            : args.Contains("--updated") ? Page.Changelog
+            : settings.Current.StartPage);
         if (main.CurrentPage is SetupViewModel setup && Enum.TryParse<SetupStep>(Option("--step"), true, out var step) && setup.Steps.Any(s => s.Step == step))
             setup.GoToStep(step);
 
@@ -102,6 +111,7 @@ public partial class App : Application
         {
             window.Show();
             main.Status.Start();
+            main.Updates.ShowPretend();
             RewindView.Still = true;
             _ = SaveScreenshot(window, main, screenshot, Option("--story"), Option("--scroll") == "end", Option("--share"), Option("--share-panel"));
             return;
@@ -110,6 +120,13 @@ public partial class App : Application
         window.HideOnClose = () => _tray != null;
         window.HiddenToTray += (_, _) => HiddenToTray();
         main.TrayModeChanged += (_, on) => { if (on) AddTray(); else RemoveTray(); };
+        main.Updates.RunInstaller = RunInstaller;
+        main.Updates.Notify = (title, text) =>
+        {
+            if (_tray is null) return false;
+            _tray.Notify(title, text, () => ShowWindow(Page.Settings));
+            return true;
+        };
         main.Status.PropertyChanged += (_, x) => { if (x.PropertyName == nameof(StatusMonitor.LastSnapshotText)) UpdateTip(); };
         main.PropertyChanged += (_, x) => { if (x.PropertyName == nameof(MainViewModel.IsBusy)) UpdateTip(); };
 
@@ -124,6 +141,7 @@ public partial class App : Application
         else window.Show();
         main.Status.Start();
         main.Automation.Start();
+        main.Updates.Start();
     }
 
     /// <summary>
@@ -163,6 +181,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _main?.Automation.Stop();
+        _main?.Updates.Stop();
         _tray?.Dispose();
         _instance?.Dispose();
         _running?.Dispose();
@@ -202,6 +221,9 @@ public partial class App : Application
             new("Open Rewound", () => ShowWindow(), IsDefault: true),
             new(main.Snapshots.IsRunning ? "Taking a snapshot…" : "Take a snapshot now", () => { ShowWindow(); main.TakeSnapshot(); }, Enabled: !main.Snapshots.IsRunning),
             new("Your Rewind", () => ShowWindow(Page.Rewind)),
+            .. main.Updates.Available is { } update
+                ? new[] { new TrayMenuItem($"Update to {update.Version.ToString(3)}…", () => ShowWindow(Page.Settings)) }
+                : [],
             TrayMenuItem.Separator,
             new("Quit Rewound", Quit),
         ];
@@ -246,6 +268,31 @@ public partial class App : Application
             _settings.Current.TrayHintShown = true;
             _settings.Save();
         }
+    }
+
+    /// <summary>
+    /// Runs the downloaded installer (the updater's Install update) and closes Rewound so it can be replaced. Setup
+    /// asks Windows for admin rights itself, installs quietly with only its progress window, and opens Rewound again
+    /// with --updated (rewound.iss). The running mutex is let go first: setup won't start while Rewound holds it.
+    /// </summary>
+    bool RunInstaller(string installer)
+    {
+        _settings?.SaveNow();
+        _running?.Dispose();
+        _running = null;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(installer, "/SILENT /NORESTART") { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            AppLog.Error($"Couldn't start the installer {installer}.", e);
+            _running = new Mutex(false, RunningMutex);
+            return false;
+        }
+        if (_window != null) _window.Quitting = true;
+        Shutdown();
+        return true;
     }
 
     void Quit()

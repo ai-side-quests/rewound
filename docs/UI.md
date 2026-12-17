@@ -185,9 +185,14 @@ an error banner has a Dismiss link.
   after a short pause, up to 8, each with a "Leave out" link; Rewound's own playlists and anything already left out
   aren't offered), then "Left out now": a kind pill, the name, how many songs it covers and a "Bring back" link.
   The Rewind page builds again when the list changes.
-- Later milestones add updates, export/import and diagnostics.
+- **Updates** (SPEC §3): when a newer version is out, an info banner "Rewound x.y.z is available" (you have, released
+  date, size) with a "What's new" link (the GitHub release) and **Install update** (confirm dialog, then a progress
+  bar with Cancel while it downloads, then Rewound closes and the installer runs). Then the "Check for updates
+  automatically" switch, **Check now** with "You have x.y.z. Last checked MM/DD/YYYY h:mm AM", and a result banner.
+  While an update is available the Settings rail item has a dot and the tray menu has "Update to x.y.z…".
+- Later milestones add export/import and diagnostics.
 
-App settings (theme, window, start page, changelog seen) are kept in `%APPDATA%\Rewound\settings.json`; profile
+App settings (theme, window, start page, changelog seen, update checks) are kept in `%APPDATA%\Rewound\settings.json`; profile
 settings stay in the profile's database (SPEC §4).
 
 ## Pages and keys

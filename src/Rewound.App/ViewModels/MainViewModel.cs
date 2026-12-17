@@ -15,7 +15,7 @@ public sealed partial class NavItem(Page page, string label, string glyph, strin
     public string ToolTip { get; } = $"{label} ({shortcut})";
 
     [ObservableProperty] public partial bool IsSelected { get; set; }
-    /// <summary>The accent dot (Changelog: changes not seen yet).</summary>
+    /// <summary>The accent dot (Changelog: changes not seen yet; Settings: an update is available).</summary>
     [ObservableProperty] public partial bool HasDot { get; set; }
 
     partial void OnIsSelectedChanged(bool value)
@@ -49,7 +49,8 @@ public sealed partial class MainViewModel : ObservableObject
         Health = new HealthViewModel(profile, Dialogs);
         Playlists = new PlaylistsViewModel(profile, Dialogs);
         Automation = new Automation(profile, Status, Snapshots) { Paused = () => IsSetup };
-        Settings = new SettingsViewModel(settings, themes, profile, Status, Dialogs) { SetTrayMode = SetTrayMode };
+        Updates = new Updater(settings, Dialogs) { BusyWith = () => IsBusy ? BusyText : null };
+        Settings = new SettingsViewModel(settings, themes, profile, Status, Dialogs, Updates) { SetTrayMode = SetTrayMode };
         _pages = new()
         {
             [Page.Home] = new HomeViewModel(profile, Status, TakeSnapshot, () => Go(Page.Rewind)),
@@ -88,6 +89,11 @@ public sealed partial class MainViewModel : ObservableObject
             };
         themes.Changed += (_, _) => { OnPropertyChanged(nameof(ThemeGlyph)); OnPropertyChanged(nameof(ThemeToolTip)); OnPropertyChanged(nameof(LightsOn)); };
         Settings.SettingsChanged += (_, _) => OnPropertyChanged(nameof(LightsOn));
+        // A dot on Settings while an update is waiting there.
+        Updates.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Updater.IsAvailable)) OtherPages[0].HasDot = Updates.IsAvailable;
+        };
     }
 
     public Profile Profile { get; }
@@ -98,6 +104,7 @@ public sealed partial class MainViewModel : ObservableObject
     public PlaylistsViewModel Playlists { get; }
     IEnumerable<JobViewModel> Jobs => [Snapshots, Health, Playlists];
     public Automation Automation { get; }
+    public Updater Updates { get; }
     public SettingsViewModel Settings { get; }
     public IReadOnlyList<NavItem> MainPages { get; }
     public IReadOnlyList<NavItem> OtherPages { get; }

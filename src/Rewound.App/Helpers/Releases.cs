@@ -7,6 +7,13 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.9.0", new DateOnly(2026, 12, 16), "Installer and updates",
+        [
+            "Rewound now comes as an installer (Rewound-Setup-0.9.0.exe on GitHub). It installs for everyone on the PC, into Program Files, and adds Rewound to the Start menu. Its last page can start Rewound in the system tray with Windows; that stays a choice each person makes for themselves.",
+            "New versions install over the old one, and uninstalling (Settings > Apps) keeps your data folder and settings.",
+            "Updates: when Rewound starts and once a day, it asks GitHub whether there's a newer version. Nothing about you, your PC or your music is sent. When there is one, a dot appears on Settings, and in the tray you get a notification.",
+            "Settings has a new Updates card: Install update downloads the installer from GitHub, checks that it's the right file, then closes Rewound while it installs (Windows asks for permission first) and opens it again. There's also Check now, and a switch to stop checking automatically.",
+        ]),
         new("0.8.0", new DateOnly(2026, 12, 13), "Friends",
         [
             "A new Friends page (Ctrl+6) compares your year with up to 9 friends. Save your share file and send it however you like; it holds only your highlights (totals, top 50s, genres, minutes by month), never your library or anything about your PC or iPhone.",

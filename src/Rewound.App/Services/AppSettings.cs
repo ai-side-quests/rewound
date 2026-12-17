@@ -36,6 +36,14 @@ public sealed class AppSettings
     public bool TrayMode { get; set; }
     /// <summary>The "still running in the tray" notification was shown once.</summary>
     public bool TrayHintShown { get; set; }
+    /// <summary>Ask GitHub for a newer version on start and once a day (SPEC §3 Updates).</summary>
+    public bool CheckForUpdates { get; set; } = true;
+    /// <summary>Where the last check ended up after redirects (the repository may move). Null: the built-in URL.</summary>
+    public string? UpdateUrl { get; set; }
+    /// <summary>When GitHub was last asked.</summary>
+    public DateTimeOffset? LastUpdateCheck { get; set; }
+    /// <summary>The newest version a notification was shown for, so each new version is announced once.</summary>
+    public string? UpdateNotified { get; set; }
 
     public static string DefaultDataFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), AppInfo.Name);

@@ -38,6 +38,10 @@ counted, and lets friends compare their years, including friends who use Spotify
 3. **Windows SmartScreen** may say "Windows protected your PC", because the installer isn't code-signed
    (signing costs money every year). Click **More info**, then **Run anyway**.
 
+Rewound tells you when there's a new version (a dot on Settings, and a notification when it's in the tray).
+Click **Install update** in Settings > Updates: it downloads the installer from this repository's releases,
+closes Rewound while it installs, and opens it again.
+
 New versions install over the old one. Uninstall from Settings > Apps > Installed apps; your data
 (`Documents\Rewound`) and settings are kept.
 
@@ -47,6 +51,8 @@ Everything stays on your PC. Rewound has no server, account or uploads. It only 
 iPhone and never writes to it. Changes to iTunes (play counts, playlists) are always shown to you first.
 A share file you send a friend holds only your highlights (totals, top lists, minutes by month): no
 library, file paths or device details. A friend's Spotify data is read on your PC and only its highlights are kept.
+The one thing Rewound asks the internet is whether there's a new version: once at start and once a day, it
+reads this repository's latest release on GitHub, sending nothing about you. Turn it off in Settings > Updates.
 
 ## Development
 

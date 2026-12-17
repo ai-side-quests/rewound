@@ -57,6 +57,8 @@ Name: "{autoprograms}\Rewound"; Filename: "{app}\Rewound.exe"; Comment: "Your ye
 
 [Run]
 Filename: "{app}\Rewound.exe"; Description: "Open Rewound now"; Flags: postinstall nowait skipifsilent runasoriginaluser
+; Rewound's updater runs setup with /SILENT after closing itself: open it again, on its Changelog.
+Filename: "{app}\Rewound.exe"; Parameters: "--updated"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [UninstallDelete]
 ; WebView2's cache for the Rewind pages. Only a cache: the data folder and settings stay.

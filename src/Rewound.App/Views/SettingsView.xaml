@@ -246,6 +246,55 @@
                 </StackPanel>
             </Border>
 
+            <!-- ===== Updates ===== -->
+            <Border Style="{StaticResource PageCard}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Updates"/>
+                    <Border Style="{StaticResource Banner}" Tag="info" Margin="0,0,0,16" Visibility="{Binding Updates.IsAvailable, Converter={StaticResource Visible}}">
+                        <StackPanel>
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                    <Button Style="{StaticResource LinkButton}" Content="What's new" VerticalAlignment="Center"
+                                            Command="{Binding Updates.OpenReleasePageCommand}" ToolTip="The release on GitHub"/>
+                                    <Button Style="{StaticResource PrimaryButton}" Content="Install update" Margin="16,0,0,0" Command="{Binding Updates.InstallCommand}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding Updates.AvailableTitle}"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="{Binding Updates.AvailableDetail}"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <DockPanel Margin="0,12,0,0" Visibility="{Binding Updates.IsDownloading, Converter={StaticResource Visible}}">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Cancel" Margin="16,0,0,0" VerticalAlignment="Center"
+                                        Command="{Binding Updates.CancelDownloadCommand}"/>
+                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding Updates.Progress, Mode=OneWay}" VerticalAlignment="Center"
+                                             AutomationProperties.Name="Downloading the update"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" IsChecked="{Binding Updates.AutoCheck}"
+                                  AutomationProperties.Name="Check for updates automatically"/>
+                        <StackPanel>
+                            <TextBlock Text="Check for updates automatically"/>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="When Rewound starts and once a day, it asks GitHub whether there's a newer version. Nothing about you, your PC or your music is sent, and an update only installs when you click Install update."/>
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Button Style="{StaticResource SecondaryButton}" Content="Check now" Command="{Binding Updates.CheckNowCommand}"/>
+                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Updates.StatusText}" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource Banner}" Tag="{Binding Updates.MessageTone}" Margin="0,12,0,0" Visibility="{Binding Updates.HasMessage, Converter={StaticResource Visible}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Dismiss" VerticalAlignment="Top" Margin="12,0,0,0"
+                                    Command="{Binding Updates.DismissMessageCommand}"/>
+                            <TextBlock TextWrapping="Wrap" Text="{Binding Updates.Message}"/>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
             <!-- ===== Data ===== -->
             <Border Style="{StaticResource PageCard}">
                 <StackPanel>

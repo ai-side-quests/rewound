@@ -28,8 +28,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     readonly DispatcherTimer _nameTyping = new() { Interval = TimeSpan.FromMilliseconds(600) };
     bool _loading;
 
-    public SettingsViewModel(SettingsStore settings, ThemeManager themes, Profile profile, StatusMonitor status, Dialogs dialogs)
+    public SettingsViewModel(SettingsStore settings, ThemeManager themes, Profile profile, StatusMonitor status, Dialogs dialogs, Updater updates)
     {
+        Updates = updates;
         _settings = settings;
         _themes = themes;
         _profile = profile;
@@ -66,6 +67,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     public IReadOnlyList<Choice<CountSource>> CountSources { get; }
     public ObservableCollection<PhoneItem> Phones { get; } = [];
     public ExclusionsEditor Exclusions { get; }
+    /// <summary>The Updates card: what's available, the download, Check now and the automatic-check switch.</summary>
+    public Updater Updates { get; }
 
     [ObservableProperty] public partial bool ColorThemes { get; set; }
     [ObservableProperty] public partial bool ThemeAnimations { get; set; }

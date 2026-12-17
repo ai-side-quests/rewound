@@ -76,6 +76,18 @@ Keep the installed footprint small and dependencies few; no heavy third-party UI
 - Follow redirects (repo/org may be renamed); persist the final URL.
 - If newer: toast + Settings banner → download the installer asset → run it (upgrades in place). Never auto-install silently.
 - Releases are built by GitHub Actions (§13), so the updater only ever downloads from Releases.
+- Built: `Rewound.Core/Updates/UpdateCheck.cs` (the API call, release parsing, version compare, download) and
+  `Rewound.App/Services/Updater.cs` (timing, notification, Settings > Updates card). Checks 20 s after start, then
+  hourly looks whether 24 h have passed; can be turned off (`CheckForUpdates`). Only `api.github.com` is asked and
+  only a `github.com` `browser_download_url` for an asset named `Rewound-Setup-*.exe` is downloaded, over HTTPS,
+  with a generic `Rewound/x.y.z` User-Agent; the file's size and SHA-256 (the asset's `digest`) must match. A
+  redirected check URL is kept in `UpdateUrl`. Drafts and pre-releases are ignored; a repo with no releases (404) is
+  "up to date". One tray notification per version (`UpdateNotified`); a dot on the Settings rail item while one is
+  available. Install update: confirm dialog → download to `%TEMP%\Rewound-Update` → Rewound lets go of its
+  running mutex, starts the installer with `/SILENT /NORESTART` (Inno Setup elevates itself, so Windows shows UAC)
+  and quits; the installer's `[Run]` entry (silent installs only) opens Rewound again with `--updated`, which
+  opens the Changelog. Waits while a job (snapshot, health check…) is running. If UAC is declined, Rewound has
+  already closed; open it from the Start menu.
 
 ## 4. Data model
 
