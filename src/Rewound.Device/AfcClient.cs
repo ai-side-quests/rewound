@@ -19,6 +19,8 @@ public sealed class AfcClient(Stream stream) : IDisposable
     const ulong ErrObjectNotFound = 8;
 
     ulong _packet;
+    /// <summary>The connection failed, so there's no point in asking it for anything more.</summary>
+    bool _dead;
 
     /// <summary>File attributes (st_size, st_mtime, ...), or null if the file doesn't exist.</summary>
     public Dictionary<string, string>? GetFileInfo(string path)
@@ -91,7 +93,7 @@ public sealed class AfcClient(Stream stream) : IDisposable
         {
             var close = new byte[8];
             BinaryPrimitives.WriteUInt64LittleEndian(close, handle);
-            try { Send(OpFileClose, close); } catch { /* best effort */ }
+            if (!_dead) try { Send(OpFileClose, close); } catch { /* best effort */ }
         }
     }
 
@@ -111,6 +113,18 @@ public sealed class AfcClient(Stream stream) : IDisposable
         BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(16), total);
         BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(24), _packet++);
         BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(32), operation);
+        bool done = false;
+        try
+        {
+            var answer = Exchange(header, payload);
+            done = true;
+            return answer;
+        }
+        finally { _dead |= !done; }
+    }
+
+    (ulong op, byte[] data) Exchange(byte[] header, byte[] payload)
+    {
         stream.Write(header);
         stream.Write(payload);
         stream.Flush();

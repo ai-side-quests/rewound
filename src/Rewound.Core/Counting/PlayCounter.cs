@@ -45,16 +45,36 @@ public sealed class TrackCount
     /// </summary>
     public int ImpossiblePlays { get; set; }
 
+    /// <summary><see cref="CopiedPlays"/> and <see cref="ImpossiblePlays"/> as they stood after each snapshot.</summary>
+    internal Dictionary<long, (int Copied, int Impossible)> NotListenedAt { get; } = [];
+
     /// <summary>The counted total at the last snapshot at or before <paramref name="at"/>; 0 before the song was seen.</summary>
-    public int ValueAsOf(IReadOnlyList<SnapshotRow> snapshots, DateTimeOffset at)
+    public int ValueAsOf(IReadOnlyList<SnapshotRow> snapshots, DateTimeOffset at) =>
+        LastSeen(snapshots, at) is { } id ? ValueAt[id] : 0;
+
+    /// <summary>
+    /// All-time plays as of <paramref name="at"/>. Copied plays are in it (the song was played, on another copy);
+    /// impossible ones aren't.
+    /// </summary>
+    public int AllTimePlaysAsOf(IReadOnlyList<SnapshotRow> snapshots, DateTimeOffset at) =>
+        LastSeen(snapshots, at) is { } id ? Math.Max(0, ValueAt[id] - NotListenedAt[id].Impossible) : 0;
+
+    /// <summary>
+    /// Plays of this copy, since it entered the library: plays copied from another copy (a re-bought song) happened
+    /// before that, so they're out too.
+    /// </summary>
+    public int PlaysSinceOwnedAsOf(IReadOnlyList<SnapshotRow> snapshots, DateTimeOffset at) =>
+        LastSeen(snapshots, at) is { } id ? Math.Max(0, ValueAt[id] - NotListenedAt[id].Impossible - NotListenedAt[id].Copied) : 0;
+
+    long? LastSeen(IReadOnlyList<SnapshotRow> snapshots, DateTimeOffset at)
     {
-        int v = 0;
+        long? id = null;
         foreach (var s in snapshots)
         {
             if (s.TakenAt > at) break;
-            if (ValueAt.TryGetValue(s.Id, out var x)) v = x;
+            if (ValueAt.ContainsKey(s.Id)) id = s.Id;
         }
-        return v;
+        return id;
     }
 }
 
@@ -68,7 +88,8 @@ public sealed class TrackCount
 /// A song missing from a snapshot contributes nothing; when it comes back, it's compared with its last count.
 /// A song seen for the first time counts all its plays only if it was added after the previous snapshot; otherwise its
 /// first count is a baseline (it existed, Rewound just hadn't seen it yet).
-/// A rise that can't be listening isn't counted: plays copied onto the song (last played before the gap began), and
+/// A rise that can't be listening isn't counted: plays copied onto the song (last played before the gap began, or,
+/// when it's first seen, before it entered the library), and
 /// more plays than fit end to end between when the count was last seen and when the song was last played.
 /// </summary>
 public static class PlayCounter
@@ -149,7 +170,14 @@ public static class PlayCounter
                 // New since the previous snapshot, unless its plays are older than that snapshot (copied, see below).
                 bool addedSincePrevious = seenBefore != null && owned is { } o1 && o1 > seenBefore.TakenAt
                     && !(obs.LastPlayed is { } flp && flp < seenBefore.TakenAt - CopiedPlaysTolerance);
-                if (addedSincePrevious)
+                if (v > 0 && owned is { } o0 && obs.LastPlayed is { } played && played < o0 - CopiedPlaysTolerance)
+                {
+                    // Last played before this copy was in the library (a re-bought song that took over the old
+                    // copy's count): all of it was listened to on the other copy.
+                    result.Baseline = v;
+                    result.CopiedPlays += v;
+                }
+                else if (addedSincePrevious)
                 {
                     var since = Clamp(owned!.Value, seenBefore!.TakenAt, snap.TakenAt);
                     int plays = v;
@@ -204,6 +232,7 @@ public static class PlayCounter
             prevSkips = skips;
             prevAt = snap.TakenAt;
             result.ValueAt[snap.Id] = v;
+            result.NotListenedAt[snap.Id] = (result.CopiedPlays, result.ImpossiblePlays);
         }
 
         result.Total = prevValue ?? 0;

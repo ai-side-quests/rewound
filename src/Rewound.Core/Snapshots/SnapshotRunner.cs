@@ -16,6 +16,8 @@ public sealed record SnapshotOptions
     public string Kind { get; init; } = SnapshotKinds.Manual;
     /// <summary>Stop if the linked phone isn't connected, instead of taking an iTunes-only snapshot.</summary>
     public bool RequirePhone { get; init; }
+    /// <summary>How long to wait for the linked phone if it isn't there right now (it naps over Wi-Fi). None by default.</summary>
+    public TimeSpan PhonePatience { get; init; }
     /// <summary>Read and match, but save nothing.</summary>
     public bool DryRun { get; init; }
 }
@@ -59,8 +61,9 @@ public sealed class SnapshotRunner(RewoundStore store)
         {
             say.Step("Reading the phone");
             var linked = store.Devices().Where(d => d.Udid != null && d.RetiredAt is null).ToList();
-            var connected = ListDevices();
-            var match = connected.FirstOrDefault(c => linked.Any(l => l.Udid == c.Udid));
+            var finder = new PhoneFinder();
+            var match = finder.Find(linked.Select(l => l.Udid!).ToHashSet(), o.PhonePatience,
+                () => say.Info($"Waiting for \"{linked[0].Name}\" to come back on Wi-Fi."), cancel);
             if (match is null)
             {
                 string why = linked.Count == 0 ? "No phone is linked yet." : $"\"{linked[0].Name}\" isn't connected.";
@@ -70,16 +73,21 @@ public sealed class SnapshotRunner(RewoundStore store)
             else
             {
                 device = linked.First(l => l.Udid == match.Udid);
-                say.Info($"Copying the music database from \"{device.Name}\".");
+                string name = device.Name;
+                say.Info($"Copying the music database from \"{name}\"{(PhoneFinder.IsWifi(match) ? " over Wi-Fi" : "")}.");
                 string pullRoot = o.DryRun ? Directory.CreateTempSubdirectory("rewound-dry-").FullName : store.DataFolder;
                 try
                 {
-                    var pulled = PhonePuller.Pull(match, pullRoot);
+                    var pulled = finder.Read(match, d => PhonePuller.Pull(d, pullRoot), e =>
+                    {
+                        AppLog.Info($"Reading the phone over Wi-Fi was cut off ({e.Message}); trying again.");
+                        say.Info($"The Wi-Fi connection to \"{name}\" dropped. Trying again when it's back.");
+                    }, cancel);
                     if (pulled.DeviceName != device.Name && !o.DryRun) store.UpdateDevice(device.Id, device.Udid, pulled.DeviceName);
                     phone = PhoneLibraryReader.Read(pulled.Folder, pulled.PulledAt);
                     say.Info($"Phone: {Songs(phone)} (iOS {pulled.IosVersion}).");
                 }
-                catch (IOException e)
+                catch (Exception e) when (PhoneFinder.IsConnectionError(e))
                 {
                     throw new SnapshotException($"Couldn't read \"{device.Name}\": {e.Message} Unlock it and try again.");
                 }
@@ -144,12 +152,6 @@ public sealed class SnapshotRunner(RewoundStore store)
             return ITunesXmlReader.Read(xml);
         }
         return null;
-    }
-
-    static List<UsbmuxDevice> ListDevices()
-    {
-        try { return Usbmux.ListDevices(); }
-        catch (IOException) { return []; }   // Apple Mobile Device Service not running: no phones
     }
 
     static string Songs(LibraryRead r) =>

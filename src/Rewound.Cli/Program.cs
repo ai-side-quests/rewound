@@ -35,6 +35,7 @@ public static class Program
               --itunes-from auto|com|xml   (auto: live iTunes if it's open, else its shared XML)
               --kind manual|start_of_year|year_end
               --dry-run               Read and match, but save nothing
+              --wait-phone            Wait up to 2 minutes for the phone (it naps on Wi-Fi)
           migrate [--from <folder>] [--dry-run]
                                       Import the MyRewound prototype's data (it is only read)
           wrapped [--year N] [--end <snapshot id>] [--out <file>] [--save]
@@ -173,6 +174,7 @@ public static class Program
             ITunesFrom = args.Option("--itunes-from") ?? "auto",
             Kind = args.Option("--kind") ?? SnapshotKinds.Manual,
             DryRun = args.Flag("--dry-run"),
+            PhonePatience = args.Flag("--wait-phone") ? PhoneFinder.WifiPatience : TimeSpan.Zero,
         };
         new SnapshotRunner(store).Run(options, new ConsoleReporter());
         return 0;
@@ -681,7 +683,7 @@ public static class Program
     {
         readonly List<string> _words = [];
         readonly Dictionary<string, string?> _options = new(StringComparer.OrdinalIgnoreCase);
-        static readonly HashSet<string> Flags = ["--phone-only", "--itunes-only", "--dry-run", "--save", "--new-phone", "--all", "--apply", "--songs"];
+        static readonly HashSet<string> Flags = ["--phone-only", "--itunes-only", "--dry-run", "--wait-phone", "--save", "--new-phone", "--all", "--apply", "--songs"];
         int _next;
 
         public Args(string[] argv)

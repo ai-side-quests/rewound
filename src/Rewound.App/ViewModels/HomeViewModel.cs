@@ -86,7 +86,7 @@ public sealed partial class HomeViewModel(Profile profile, StatusMonitor status,
         (ReminderTitle, ReminderText, ReminderAction) = reminder switch
         {
             Reminder.StartOfYear => ("Time for your start-of-year snapshot",
-                $"Your {year} Rewind counts from the first snapshot of the year. Plug in your iPhone and take one this week.", "Take a snapshot"),
+                $"Your {year} Rewind counts from the first snapshot of the year. Connect your iPhone and take one this week.", "Take a snapshot"),
             Reminder.Rewind => ($"Your {year} is ready to rewind", "Your top songs, artists and more, from this year's snapshots.", "Open your Rewind"),
             _ => ("", "", ""),
         };

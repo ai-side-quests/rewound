@@ -7,9 +7,9 @@ over time and turns them into a year-in-review recap, like Spotify Wrapped but w
 It also turns your year into real playlists on your phone, finds what keeps songs from playing or being
 counted, and lets friends compare their years, including friends who use Spotify.
 
-> **Status:** early development. No release yet; the installer below arrives with the first one.
+> **Status:** in development, and usable. Get the installer from the [latest release](https://github.com/ai-side-quests/rewound/releases/latest).
 
-## What it will do
+## What it does
 
 - **Rewind your year:** minutes listened, top songs, artists, albums and genres, your year month by month,
   new discoveries, your most "obsessed" songs, and more.

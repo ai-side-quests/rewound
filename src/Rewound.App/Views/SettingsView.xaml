@@ -212,7 +212,7 @@
                         <StackPanel>
                             <TextBlock Text="Take a snapshot when my iPhone connects"/>
                             <TextBlock Style="{StaticResource Hint}"
-                                       Text="At most once a day, while Rewound is running. In the first week of January, it's your start-of-year snapshot."/>
+                                       Text="At most once a day, while Rewound is running. By cable, or over Wi-Fi if &quot;Sync with this iPhone over Wi-Fi&quot; is on in iTunes. In the first week of January, it's your start-of-year snapshot."/>
                         </StackPanel>
                     </DockPanel>
 

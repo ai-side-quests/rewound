@@ -7,6 +7,15 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.10.0", new DateOnly(2026, 12, 22), "Snapshots over Wi-Fi",
+        [
+            "Snapshots work over Wi-Fi, automatic ones included: turn on \"Sync with this iPhone over Wi-Fi\" in iTunes, and your iPhone only has to be on the same network as this PC.",
+            "An iPhone on Wi-Fi drops off for a moment now and then to save power. Rewound now waits for it to come back and tries again if a copy was cut off, instead of saying \"isn't connected\" and counting a failed try.",
+            "The iPhone pill in the status bar stays put during those moments, and its tooltip says whether your iPhone is on the cable or on Wi-Fi. If it's on both, Rewound uses the cable.",
+            "If your iPhone stops answering in the middle of a copy, Rewound gives up after a while instead of waiting forever, and doesn't keep the unfinished copy.",
+            "Fixed: a song you bought again could top Most Obsessed with the plays of your old copy. Most Obsessed now counts only plays since you got the copy you have; the old plays still count in the all-time lists.",
+            "Fixed: Library health could list songs you don't own as missing from your iPhone. They were leftovers from Apple Music that the iPhone keeps out of sight; Rewound now skips them.",
+        ]),
         new("0.9.0", new DateOnly(2026, 12, 16), "Installer and updates",
         [
             "Rewound now comes as an installer (Rewound-Setup-0.9.0.exe on GitHub). It installs for everyone on the PC, into Program Files, and adds Rewound to the Start menu. Its last page can start Rewound in the system tray with Windows; that stays a choice each person makes for themselves.",

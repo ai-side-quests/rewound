@@ -8,19 +8,19 @@ public enum LinkOutcome { Linked, AdoptedImport, LinkedNewPhone, AlreadyLinked, 
 
 public sealed record LinkResult(LinkOutcome Outcome, string PhoneName, string Message);
 
-/// <summary>A phone that is plugged in right now: its name, or null when it's locked or hasn't trusted this PC.</summary>
+/// <summary>A phone that is connected right now: its name, or null when it's locked or hasn't trusted this PC.</summary>
 public sealed record ConnectedPhone(UsbmuxDevice Device, string? Name, DeviceRow? Linked);
 
 /// <summary>Links the connected phone to the profile. Talks to the phone read only, and never pairs.</summary>
 public static class PhoneLinker
 {
-    /// <summary>Phones Apple Mobile Device Service sees, USB first. Empty when the service isn't there.</summary>
+    /// <summary>Phones Apple Mobile Device Service sees, USB first, each once. Empty when the service isn't there.</summary>
     public static List<ConnectedPhone> Connected(RewoundStore store)
     {
         List<UsbmuxDevice> devices;
         try { devices = Usbmux.ListDevices(); }
         catch (IOException) { return []; }
-        return devices.OrderBy(d => d.ConnectionType == "USB" ? 0 : 1)
+        return devices.OrderBy(d => PhoneFinder.IsWifi(d) ? 1 : 0).DistinctBy(d => d.Udid)
             .Select(d => new ConnectedPhone(d, TryName(d), store.DeviceByUdid(d.Udid)))
             .ToList();
     }

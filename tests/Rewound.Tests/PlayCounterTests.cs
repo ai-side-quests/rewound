@@ -103,6 +103,17 @@ public class PlayCounterTests
         Assert.Equal(64, c.Total);
     }
 
+    [Fact]
+    public void Plays_older_than_the_copy_arent_plays_of_it_when_first_seen()
+    {
+        // Added on day -20, but last played on day -400: a re-bought song that took over the old copy's count.
+        var c = Run(CountSource.Max, -20, new P(0, 64, null, -400), new P(10, 67, null, 9));
+        Assert.Equal(64, c.CopiedPlays);
+        var iv = Assert.Single(c.Intervals);
+        Assert.Equal((IntervalKind.Tracked, 3), (iv.Kind, iv.Plays));
+        Assert.Equal(67, c.Total);
+    }
+
     // A 4:26 song, as in a real case: a damaged file the phone "finished" 281 times in under two hours.
     const long SongMs = 266_631;
 

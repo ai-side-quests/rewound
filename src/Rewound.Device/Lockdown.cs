@@ -142,7 +142,8 @@ public sealed class LockdownClient : IDisposable
 
     public void Dispose()
     {
-        try { Request(new() { ["Request"] = "Goodbye" }); } catch { /* best effort */ }
+        // Best effort, and quick: the phone may be gone already.
+        try { _tcp.ReceiveTimeout = _tcp.SendTimeout = 2000; Request(new() { ["Request"] = "Goodbye" }); } catch { }
         _stream.Dispose();
         _tcp.Dispose();
     }

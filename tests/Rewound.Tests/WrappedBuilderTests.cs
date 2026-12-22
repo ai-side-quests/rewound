@@ -70,6 +70,27 @@ public class WrappedBuilderTests
     }
 
     [Fact]
+    public void A_rebought_songs_copied_plays_are_all_time_plays_but_not_an_obsession()
+    {
+        using var tmp = new TempFolder();
+        using var store = RewoundStore.Open(tmp.Path);
+        var dev = store.AddDevice("U", "Phone", D(2026, 12, 5));
+        // Bought again on 12/05: iTunes put the old copy's 64 plays (the last one in 2025) on it a day later.
+        Snap(store, dev, D(2026, 12, 6), Phone("R", "Bought Again", "Band", 0, added: D(2026, 12, 5)),
+            Phone("P", "Played", "Band", 30, added: D(2026, 11, 1), lastPlayed: D(2026, 12, 4)));
+        Snap(store, dev, D(2026, 12, 7), Phone("R", "Bought Again", "Band", 64, added: D(2026, 12, 5), lastPlayed: D(2025, 3, 7)),
+            Phone("P", "Played", "Band", 30, added: D(2026, 11, 1), lastPlayed: D(2026, 12, 4)));
+        Snap(store, dev, D(2026, 12, 22), Phone("R", "Bought Again", "Band", 64, added: D(2026, 12, 5), lastPlayed: D(2025, 3, 7)),
+            Phone("P", "Played", "Band", 30, added: D(2026, 11, 1), lastPlayed: D(2026, 12, 4)));
+
+        var r = Build(store, 2026);
+        Assert.Equal(["Played"], r.MostObsessed.Select(o => o.Title));
+        Assert.Equal(30, r.Totals.Plays);
+        Assert.Equal(["Bought Again"], r.ForgottenFavorites.Select(s => s.Title));
+        Assert.Equal(64, r.ForgottenFavorites[0].Plays);
+    }
+
+    [Fact]
     public void Most_obsessed_is_plays_per_day_owned()
     {
         using var tmp = new TempFolder();

@@ -48,6 +48,18 @@ public class LibraryReaderTests
     }
 
     [Fact]
+    public void Songs_that_arent_in_the_library_are_left_out_unless_they_were_played()
+    {
+        using var tmp = new TempFolder();
+        var db = new FakePhoneDb();
+        db.Songs.Add(new(1, "Mine", "Band", "Album", "Rock", 0));
+        db.Songs.Add(new(2, "Only Rated Once", "Stranger", "Single", "Pop", 0, Location: "", InLibrary: false));
+        db.Songs.Add(new(3, "Streamed", "Other", "Single", "Pop", 4, Location: "", InLibrary: false));
+        var read = PhoneLibraryReader.Read(db.WriteTo(tmp.Path), DateTimeOffset.Now);
+        Assert.Equal(["Mine", "Streamed"], read.Tracks.Select(t => t.Title).Order());
+    }
+
+    [Fact]
     public void Reads_the_wal_file()
     {
         using var tmp = new TempFolder();

@@ -21,6 +21,9 @@ public sealed partial class StatusMonitor : ObservableObject
     readonly Dictionary<string, (string? Name, DateTime AskedAt)> _names = [];
     readonly HashSet<string> _reported = [];
     HashSet<string> _linked = [];
+    /// <summary>The linked phone as last seen over Wi-Fi, and when: it naps, so it's shown a little longer.</summary>
+    WifiPhone? _onWifi;
+    sealed record WifiPhone(string Udid, string Name, DateTime At);
     bool _polling;
 
     public StatusMonitor(Profile profile)
@@ -37,8 +40,11 @@ public sealed partial class StatusMonitor : ObservableObject
     [ObservableProperty] public partial string ITunesTone { get; set; } = "neutral";
     [ObservableProperty] public partial string ITunesTip { get; set; } = "";
     [ObservableProperty] public partial string LastSnapshotText { get; set; } = "";
-    /// <summary>A linked phone is plugged in and answering.</summary>
+    /// <summary>A linked phone is connected and answering (or napping on Wi-Fi: seen there moments ago).</summary>
     [ObservableProperty] public partial bool IsPhoneReady { get; set; }
+    /// <summary>The linked phone was on Wi-Fi moments ago, so a snapshot should wait for it if it's napping.</summary>
+    public bool IsPhoneOnWifi => _onWifi is { } seen && DateTime.UtcNow - seen.At < PhoneFinder.WifiPatience;
+
     /// <summary>An iPhone is plugged in, but Apple's iPhone connection isn't running, so nothing can reach it.</summary>
     [ObservableProperty] public partial bool IsPhoneUnreachable { get; set; }
 
@@ -137,13 +143,18 @@ public sealed partial class StatusMonitor : ObservableObject
                 ? ("Can't reach iPhone", "warn", $"Your iPhone is plugged in. {advice}", true)
                 : ("No iPhone", "neutral", advice, false);
         }
+        var linked = PhoneFinder.Pick(devices, _linked);
+        if (linked is null && _onWifi is { } seen && IsPhoneOnWifi && _linked.Contains(seen.Udid))
+            return ("iPhone connected", "good", $"\"{seen.Name}\" is on Wi-Fi. It naps now and then, so a snapshot may wait for it a moment.", false);
+        if (linked is null || !PhoneFinder.IsWifi(linked)) _onWifi = null;
         if (devices.Count == 0) return ("No iPhone", "neutral", "Plug your iPhone in with a cable (or turn on Wi-Fi sync in iTunes).", false);
 
-        var d = devices.FirstOrDefault(x => _linked.Contains(x.Udid)) ?? devices.OrderBy(x => x.ConnectionType == "USB" ? 0 : 1).First();
+        var d = linked ?? devices.OrderBy(x => PhoneFinder.IsWifi(x) ? 1 : 0).First();
         string? name = Name(d);
-        string how = d.ConnectionType == "USB" ? "by cable" : "over Wi-Fi";
+        string how = PhoneFinder.IsWifi(d) ? "over Wi-Fi" : "by cable";
         if (name is null) return ("Unlock your iPhone", "warn", "An iPhone is connected, but it's locked or hasn't trusted this PC. Unlock it and tap Trust if it asks.", false);
         if (!_linked.Contains(d.Udid)) return ("iPhone not linked", "info", $"\"{name}\" is connected {how}, but it isn't linked to this profile. Link it in Settings.", false);
+        if (PhoneFinder.IsWifi(d)) _onWifi = new(d.Udid, name, DateTime.UtcNow);
         return ("iPhone connected", "good", $"\"{name}\" is connected {how}.", false);
     }
 

@@ -6,7 +6,7 @@
         <StackPanel MaxWidth="1100" Margin="32,28,32,32">
             <TextBlock Style="{StaticResource PageTitle}" Text="Snapshots"/>
             <TextBlock Style="{StaticResource PageCaption}"
-                       Text="A snapshot records every song's play count right now. Rewound counts your plays between snapshots, so take one whenever your iPhone is plugged in, and one near New Year's Day."/>
+                       Text="A snapshot records every song's play count right now. Rewound counts your plays between snapshots, so take one whenever your iPhone is connected, and one near New Year's Day."/>
 
             <Border Style="{StaticResource PageCard}">
                 <StackPanel>

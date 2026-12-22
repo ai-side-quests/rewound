@@ -10,7 +10,7 @@ public sealed class FakePhoneDb
 {
     public sealed record Song(long Pid, string Title, string Artist, string Album, string Genre, int Plays,
         long DurationMs = 200_000, int MediaType = 8, double DateAdded = 0, double DatePurchased = 0, long SyncId = 0,
-        int Skips = 0, int Rating = 0, double LastPlayed = 0, string Location = "song.mp3");
+        int Skips = 0, int Rating = 0, double LastPlayed = 0, string Location = "song.mp3", bool InLibrary = true);
 
     public sealed record Playlist(long Pid, string Name, long[] Items, int DistinguishedKind = 0, bool Hidden = false,
         bool Folder = false, bool Smart = false);
@@ -38,7 +38,7 @@ public sealed class FakePhoneDb
             Exec(db, "PRAGMA wal_autocheckpoint=0");   // keep the rows in the -wal file
             Exec(db, $"""
                 CREATE TABLE item (item_pid INTEGER PRIMARY KEY, media_type INTEGER, item_artist_pid INTEGER, album_pid INTEGER,
-                    album_artist_pid INTEGER, genre_id INTEGER, date_added REAL);
+                    album_artist_pid INTEGER, genre_id INTEGER, date_added REAL, in_my_library INTEGER);
                 CREATE TABLE item_extra (item_pid INTEGER PRIMARY KEY, title TEXT, total_time_ms INTEGER, location TEXT);
                 CREATE TABLE item_stats (item_pid INTEGER PRIMARY KEY, play_count_user INTEGER, skip_count_user INTEGER,
                     user_rating INTEGER, date_played REAL);
@@ -67,8 +67,8 @@ public sealed class FakePhoneDb
             foreach (var s in Songs)
             {
                 long a = Id("item_artist", s.Artist), al = Id("album", s.Album), aa = Id("album_artist", s.Artist), g = Id("genre", s.Genre);
-                Exec(db, "INSERT INTO item VALUES ($p, $mt, $a, $al, $aa, $g, $added)",
-                    ("$p", s.Pid), ("$mt", s.MediaType), ("$a", a), ("$al", al), ("$aa", aa), ("$g", g), ("$added", s.DateAdded));
+                Exec(db, "INSERT INTO item VALUES ($p, $mt, $a, $al, $aa, $g, $added, $mine)",
+                    ("$p", s.Pid), ("$mt", s.MediaType), ("$a", a), ("$al", al), ("$aa", aa), ("$g", g), ("$added", s.DateAdded), ("$mine", s.InLibrary ? 1 : 0));
                 Exec(db, "INSERT INTO item_extra VALUES ($p, $t, $ms, $loc)", ("$p", s.Pid), ("$t", s.Title), ("$ms", s.DurationMs), ("$loc", s.Location));
                 Exec(db, "INSERT INTO item_stats VALUES ($p, $plays, $skips, $rating, $lp)",
                     ("$p", s.Pid), ("$plays", s.Plays), ("$skips", s.Skips), ("$rating", s.Rating), ("$lp", s.LastPlayed));

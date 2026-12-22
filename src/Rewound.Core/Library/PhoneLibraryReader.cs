@@ -86,6 +86,7 @@ public static class PhoneLibraryReader
         Col("st", "item_stats", "date_played", "last_played");
         Col("i", "item", "media_type", "media_type");
         Col("i", "item", "date_added", "date_added");
+        Col("i", "item", "in_my_library", "in_library");
         Lookup("ar", "item_artist", "item_artist_pid", "item_artist", "artist");
         Lookup("al", "album", "album_pid", "album", "album");
         Lookup("aa", "album_artist", "album_artist_pid", "album_artist", "album_artist");
@@ -117,6 +118,10 @@ public static class PhoneLibraryReader
                 string title = Str(r, "title");
                 if (title.Length == 0) continue;
                 long syncId = Long(r, "sync_id") ?? 0;
+                int plays = (int)Math.Clamp(Long(r, "plays") ?? 0, 0, int.MaxValue);
+                // The phone also keeps songs that aren't in the library, such as ones rated in Apple Music long ago
+                // (NOTES §3). They come and go by themselves; without plays there's nothing to count.
+                if (Long(r, "in_library") == 0 && plays == 0) continue;
                 string location = Str(r, "location");
                 bool placeholder = (Long(r, "placeholder") ?? 0) != 0;
                 rows.Add((Long(r, "media_type") ?? -1, new LibraryTrack
@@ -130,7 +135,7 @@ public static class PhoneLibraryReader
                     AlbumArtist = Str(r, "album_artist"),
                     Genre = Str(r, "genre"),
                     DurationMs = Long(r, "ms") ?? 0,
-                    Plays = (int)Math.Clamp(Long(r, "plays") ?? 0, 0, int.MaxValue),
+                    Plays = plays,
                     Skips = Long(r, "skips") is { } sk ? (int)Math.Clamp(sk, 0, int.MaxValue) : null,
                     Rating = Long(r, "rating") is { } rt ? (int)Math.Clamp(rt, 0, 100) : null,
                     LastPlayed = AppleTime.FromPhone(Double(r, "last_played")),

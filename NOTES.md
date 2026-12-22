@@ -75,6 +75,9 @@ Read this before implementing. Each item cost real time to discover.
     The prototype first assumed `container_items` (from older iOS), found no playlists, and had to be fixed.
     Support both names.
 - `media_type` counts on a real phone: `{8: ~1,000, 4: 2, 1032: 1, 65536: 7}`. **8 = songs**; filter to 8 when present.
+- **`item.in_my_library = 0`:** songs the phone knows about but that aren't in the library, such as ones rated in Apple
+  Music years ago (`is_subscription = 1`, no file, no plays, not in any playlist; seen on a real phone 12/2026). They
+  appear and vanish by themselves. Rewound skips them unless they have plays.
 - PIDs are signed 64-bit; mask with `& 0xFFFFFFFFFFFFFFFF` before hex-formatting.
 - Dates are seconds since **2001-01-01 UTC** (Apple epoch). Values above 1.2e9 are probably Unix seconds; handle both.
 - System containers have `distinguished_kind != 0`. Also skip `is_hidden = 1` and `smart_is_folder = 1`.
@@ -224,5 +227,11 @@ matching the prototype's numbers.
   (`DeviceName`, `ProductVersion`) and `StartService com.apple.afc`.
 - **AFC:** 40-byte header (`CFA6LPAA`, lengths, packet number, operation), little-endian. Rewound only uses
   get-file-info, open with mode 1 (read-only), read, and close. Error 8 = file not found (normal for a missing `-wal`).
-- The phone must be plugged in and unlocked at least once after boot; if it isn't trusted, `StartSession` returns `InvalidHostID`.
+- **Wi-Fi works with the same code (tested 12/22/2026, iOS 27.3)** when "Sync with this iPhone over Wi-Fi" is on in
+  iTunes and Bonjour is installed (§6). usbmux lists the phone with `ConnectionType` `Network`; lockdown, TLS and AFC
+  are the same. Copying a 13 MB database took 3-5 s (cable: 0.5 s).
+- **On Wi-Fi the phone naps:** it drops off usbmux's list for a while (7 to 37 s measured) and comes back by itself, over and
+  over. Reading it often seems to keep it awake. It can also stop answering without closing the connection, so sockets
+  need a timeout. Rewound waits up to 2 minutes for a phone that was just there, and tries a cut-off read again.
+- The phone must be connected and unlocked at least once after boot; if it isn't trusted, `StartSession` returns `InvalidHostID`.
 - Rewound never pairs; it relies on the trust iTunes already set up.

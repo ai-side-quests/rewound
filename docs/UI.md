@@ -239,7 +239,8 @@ settings stay in the profile's database (SPEC §4).
 
 ## Status bar (Rewound)
 
-- **iPhone pill:** green "iPhone connected" (device name in the tooltip), gray "No iPhone", amber "iPhone locked"
+- **iPhone pill:** green "iPhone connected" (device name, and by cable or over Wi-Fi, in the tooltip; it stays green for
+  2 minutes while a phone on Wi-Fi naps), gray "No iPhone", amber "iPhone locked"
   or "Not trusted" when lockdown refuses. Polled through usbmux (cheap) every few seconds.
 - **iTunes pill:** green "iTunes open", gray "iTunes closed", amber "iTunes starting" (process up, COM not answering yet).
 - **Right side:** busy text while a job runs, "Last snapshot MM/DD/YYYY h:mm AM", today's date.

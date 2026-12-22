@@ -14,6 +14,8 @@ public static class Usbmux
 {
     const int ServicePort = 27015;
     const int PlistVersion = 1, PlistMessage = 8;
+    /// <summary>A phone that falls asleep on Wi-Fi stops answering without closing the connection: give up after this.</summary>
+    const int TimeoutMs = 20_000;
     static int _tag;
 
     public static List<UsbmuxDevice> ListDevices()
@@ -70,7 +72,7 @@ public static class Usbmux
     {
         try
         {
-            return new TcpClient("127.0.0.1", ServicePort) { NoDelay = true };
+            return new TcpClient("127.0.0.1", ServicePort) { NoDelay = true, ReceiveTimeout = TimeoutMs, SendTimeout = TimeoutMs };
         }
         catch (SocketException e)
         {

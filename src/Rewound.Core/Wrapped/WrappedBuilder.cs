@@ -108,7 +108,7 @@ public sealed class WrappedBuilder(RewoundStore store)
             var older = counts.Values
                 .Where(c => !exclusions.IsExcluded(c.TrackId) && tracks.TryGetValue(c.TrackId, out var t) && !IsNewThisYear(t)
                             && lastPlayed.GetValueOrDefault(c.TrackId) is { } lp && lp >= jan1 && lp < nextJan1)
-                .Select(c => (track: tracks[c.TrackId], plays: (double)c.ValueAsOf(snapshots, end.TakenAt)))
+                .Select(c => (track: tracks[c.TrackId], plays: (double)c.AllTimePlaysAsOf(snapshots, end.TakenAt)))
                 .Where(x => x.plays > 0)
                 .ToList();
             allTimeFavorites = RankSongs(older, previous: null);
@@ -185,7 +185,7 @@ public sealed class WrappedBuilder(RewoundStore store)
         }
         else
         {
-            var playedBefore = counts.Values.Where(c => tracks.ContainsKey(c.TrackId) && c.ValueAsOf(snapshots, start!.TakenAt) > 0)
+            var playedBefore = counts.Values.Where(c => tracks.ContainsKey(c.TrackId) && c.AllTimePlaysAsOf(snapshots, start!.TakenAt) > 0)
                 .Select(c => TrackKey.Normalize(tracks[c.TrackId].DisplayArtist)).ToHashSet();
             byNewArtists = played.Where(t => !playedBefore.Contains(TrackKey.Normalize(t.Track.DisplayArtist))).ToList();
         }
@@ -214,7 +214,7 @@ public sealed class WrappedBuilder(RewoundStore store)
             .Select(c =>
             {
                 var t = tracks[c.TrackId];
-                int plays = c.ValueAsOf(snapshots, end.TakenAt);
+                int plays = c.PlaysSinceOwnedAsOf(snapshots, end.TakenAt);   // a re-bought song starts over
                 int daysOwned = (int)Math.Floor((end.TakenAt - t.Owned!.Value).TotalDays);
                 return (t, plays, daysOwned);
             })
@@ -229,7 +229,7 @@ public sealed class WrappedBuilder(RewoundStore store)
         var forgotten = counts.Values
             .Where(c => !exclusions.IsExcluded(c.TrackId) && tracks.ContainsKey(c.TrackId)
                         && lastPlayed.GetValueOrDefault(c.TrackId) is { } lp && lp < forgottenBefore)
-            .Select(c => (track: tracks[c.TrackId], plays: (double)c.ValueAsOf(snapshots, end.TakenAt)))
+            .Select(c => (track: tracks[c.TrackId], plays: (double)c.AllTimePlaysAsOf(snapshots, end.TakenAt)))
             .Where(x => x.plays >= ForgottenMinPlays)
             .OrderByDescending(x => x.plays).ThenBy(x => x.track.Title).Take(PlaylistKeep)
             .Select((x, i) => Song(i + 1, x.track, x.plays)).ToList();
@@ -305,7 +305,7 @@ public sealed class WrappedBuilder(RewoundStore store)
         {
             if (exclusions.IsExcluded(c.TrackId) || !tracks.TryGetValue(c.TrackId, out var t)) continue;
             var artist = TrackKey.Normalize(t.DisplayArtist);
-            if (c.ValueAsOf(snapshots, lastYearStart.TakenAt) > 0 || (t.Owned is { } o && o < lastYearStart.TakenAt)) ownedBefore.Add(artist);
+            if (c.AllTimePlaysAsOf(snapshots, lastYearStart.TakenAt) > 0 || (t.Owned is { } o && o < lastYearStart.TakenAt)) ownedBefore.Add(artist);
             double plays = c.Intervals.Where(i => i.Kind != IntervalKind.Backfill)
                 .Sum(i => i.Plays * Overlap(i.From, i.To, lastYearStart.TakenAt, start.TakenAt));
             lastYear[artist] = lastYear.GetValueOrDefault(artist) + plays;

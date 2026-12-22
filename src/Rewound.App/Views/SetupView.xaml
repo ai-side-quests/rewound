@@ -184,7 +184,7 @@
                     <Border Style="{StaticResource PageCard}" Visibility="{Binding IsSnapshot, Converter={StaticResource Visible}}">
                         <StackPanel>
                             <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
-                                       Text="A snapshot reads every song's play count from your iPhone and iTunes. Take one now, then whenever your phone is plugged in: once a week or so is plenty."/>
+                                       Text="A snapshot reads every song's play count from your iPhone and iTunes. Take one now, then whenever your phone is connected: once a week or so is plenty."/>
                             <WrapPanel Margin="0,0,0,16">
                                 <Border Style="{StaticResource Pill}" Tag="{Binding Status.PhoneTone}" ToolTip="{Binding Status.PhoneTip}" Margin="0,0,8,0">
                                     <TextBlock Text="{Binding Status.PhoneText}"/>

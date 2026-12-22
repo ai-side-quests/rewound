@@ -120,7 +120,11 @@ A snapshot records, for every music track, the phone count and/or the iTunes cou
   - Automatic = tray app polls the usbmux device list every ~30 s; when the linked phone appears (USB or Wi-Fi), take at most one snapshot per day.
   - Manual = "Take snapshot now" button.
 - **Reminders (toasts):** first week of January → "Take your start-of-year snapshot" (auto-taken if tray mode and phone seen); a user-chosen month (default December) → "Your year is ready to rewind".
-- **Wi-Fi:** test whether pymobiledevice3 sees the phone over Wi-Fi when iTunes Wi-Fi sync is on. Support it if it works; don't block on it.
+- **Wi-Fi:** works like the cable when iTunes' Wi-Fi sync is on (NOTES §9). Built: `Rewound.Core/Snapshots/PhoneFinder.cs`.
+  The cable wins if the phone is there both ways. On Wi-Fi the phone naps, so a phone seen there in the last 2 minutes
+  still counts as connected; a snapshot waits up to 2 minutes for it and tries a cut-off read up to 3 times. An
+  automatic snapshot waits quietly first, and a phone that has left isn't a failed try. A cut-off pull is deleted.
+  `rewound snapshot --wait-phone` does the same from the command line.
 
 ## 6. Counting plays (the core — get this right)
 
@@ -163,7 +167,7 @@ Sections (each a full-screen "story" page in the app, also exportable):
 6. **Comeback** — artist/song with big plays this year after near-zero last year (needs ≥ 2 years of data; hide otherwise).
 7. **Most skipped** (phone `skip_count_user` deltas).
 8. **Best new additions** — songs added this year, by plays (exact counts; see first-year mode).
-9. **Most obsessed** — plays per day since the song was added/purchased (`plays / days owned`, minimum 14 days owned and 10 plays). Evens out new songs against old ones; e.g. 140 plays in 5½ months beats 140 plays over ten years. Show top 10 with "x plays a day/week".
+9. **Most obsessed** — plays per day since the song was added/purchased (`plays / days owned`, minimum 14 days owned and 10 plays). Evens out new songs against old ones; e.g. 140 plays in 5½ months beats 140 plays over ten years. Show top 10 with "x plays a day/week". Only plays of this copy count: a re-bought song that took over the old copy's plays starts over (those plays stay in the all-time lists).
 10. **Discovery timeline** — when each artist first entered the library (earliest `date_added`/`date_purchased` of any of their tracks): artists discovered this year by month, "the month you found <artist>", biggest adding/buying month, and how many new artists/songs per month. Works from day one; doesn't need snapshots.
 11. **All-time** view across every year recorded, including a full discovery timeline across years.
 

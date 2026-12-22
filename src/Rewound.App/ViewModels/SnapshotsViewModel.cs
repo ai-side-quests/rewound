@@ -113,6 +113,7 @@ public sealed partial class SnapshotsViewModel : JobViewModel
             PhoneOnly = !automatic && _source == SnapshotSource.PhoneOnly,
             ITunesOnly = !automatic && _source == SnapshotSource.ITunesOnly,
             RequirePhone = automatic,
+            PhonePatience = automatic || _status.IsPhoneOnWifi ? PhoneFinder.WifiPatience : TimeSpan.Zero,
             Kind = _automaticKind ?? SnapshotKinds.Manual,
         };
         SetSteps(options.PhoneOnly || options.ITunesOnly ? 2 : 3);

@@ -17,7 +17,14 @@ public static class PhonePuller
         using var phone = PhoneConnection.Open(device);
         var pulledAt = DateTimeOffset.Now;
         var folder = Path.Combine(dataFolder, "pulls", pulledAt.LocalDateTime.ToString("yyyy-MM-dd_HHmmss"));
-        var files = phone.PullMusicDatabase(new DirectoryInfo(folder));
+        List<FileInfo> files;
+        try { files = phone.PullMusicDatabase(new DirectoryInfo(folder)); }
+        catch
+        {
+            // Cut off part way: a copy without its -wal file would look like a good, older one.
+            try { Directory.Delete(folder, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
         Prune(dataFolder);
         return new PulledDatabase(folder, pulledAt, device.Udid, phone.Name, phone.IosVersion, files.Sum(f => f.Length));
     }

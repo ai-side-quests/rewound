@@ -26,7 +26,7 @@ public sealed class Automation
     readonly DispatcherTimer _check = new() { Interval = TimeSpan.FromMinutes(2) };   // then every 30 minutes
     DateTime _day, _lastTry;
     int _tries;
-    bool _toldUnreachable;
+    bool _toldUnreachable, _waiting;
 
     public Automation(Profile profile, StatusMonitor status, SnapshotsViewModel snapshots)
     {
@@ -38,7 +38,7 @@ public sealed class Automation
         {
             _check.Interval = TimeSpan.FromMinutes(30);
             CheckReminders();
-            if (_status.IsPhoneReady) _ = TrySnapshot();   // plugged in overnight: a new day's snapshot
+            if (_status.IsPhoneReady) _ = TrySnapshot();   // still connected on a new day: that day's snapshot
         };
     }
 
@@ -87,16 +87,18 @@ public sealed class Automation
 
     async Task TrySnapshot()
     {
-        if (!_status.IsPhoneReady || _snapshots.IsRunning || !_profile.Exists || Paused?.Invoke() == true) return;
+        if (_waiting || !_status.IsPhoneReady || _snapshots.IsRunning || !_profile.Exists || Paused?.Invoke() == true) return;
         var now = DateTime.Now;
         if (_day != now.Date) { _day = now.Date; _tries = 0; }
         if (_tries >= TriesPerDay || now - _lastTry < RetryAfter) return;
 
         string? kind;
+        HashSet<string> linked;
         try
         {
             using var store = _profile.Open();
             kind = ProfileSettings.Schedule(store).AutoSnapshots ? Schedule.AutomaticKind(now, store.Snapshots()) : null;
+            linked = store.Devices().Where(d => d.Udid != null && d.RetiredAt is null).Select(d => d.Udid!).ToHashSet();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
         {
@@ -104,6 +106,16 @@ public sealed class Automation
             return;
         }
         if (kind is null) return;
+
+        // Over Wi-Fi the phone naps, and the status can be a moment behind: wait for it here, quietly. If it doesn't
+        // come back it left, which isn't a failed try; the next time it connects starts over.
+        _waiting = true;
+        try
+        {
+            if (await Task.Run(() => new PhoneFinder().Find(linked, PhoneFinder.WifiPatience)) is null) return;
+        }
+        finally { _waiting = false; }
+        if (_snapshots.IsRunning || Paused?.Invoke() == true) return;
 
         _tries++;
         _lastTry = now;
@@ -139,7 +151,7 @@ public sealed class Automation
         }
 
         if (due == Reminder.StartOfYear)
-            notify("Time for your start-of-year snapshot", "Plug in your iPhone and take a snapshot: this year's Rewind counts from it.", Page.Snapshots);
+            notify("Time for your start-of-year snapshot", "Connect your iPhone and take a snapshot: this year's Rewind counts from it.", Page.Snapshots);
         else if (due == Reminder.Rewind)
             notify($"Your {now.Year} is ready to rewind", "Your top songs, artists and more, from this year's snapshots.", Page.Rewind);
     }
