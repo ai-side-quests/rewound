@@ -119,6 +119,11 @@ Read this before implementing. Each item cost real time to discover.
   `CO_E_SERVER_EXEC_FAILURE` (0x80080005); neither process was elevated. The cause: iTunes can take **~4 minutes**
   to finish starting, and COM fails until it has; afterwards it connected instantly. In auto mode Rewound falls back
   to the shared XML with a warning. Plan for COM to be unavailable sometimes, and never let it block a snapshot.
+- **A program running as administrator can't find the Store build's `iTunes.Application`** (`GetTypeFromProgID` gives
+  null; verified 12/22/2026: the same build read iTunes fine when not elevated). Easy to hit by starting Rewound from
+  an administrator PowerShell. So Rewound, when elevated, starts itself again with Explorer's token
+  (`Services/Elevation.cs`, `--reopened`). If that isn't possible (UAC off), it says why iTunes can't be reached, and a
+  snapshot falls back to the XML.
 - **Store iTunes has no Apple Mobile Device Service.** Its usbmux (`AMDS64\AppleMobileDeviceProcess.exe`, port 27015)
   starts with iTunes, or at sign-in from the package's startup task `AppleMobileDeviceProcess` ("iTunes Mobile Device
   Helper"), which the manifest ships **disabled**. Once started it keeps running after iTunes closes, until sign-out.

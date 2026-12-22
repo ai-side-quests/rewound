@@ -22,9 +22,7 @@ public static class ITunesComReader
     /// <summary>Reads every song and user playlist. Starting COM opens iTunes if it isn't running.</summary>
     public static LibraryRead Read(Action<int, int>? progress = null)
     {
-        var type = Type.GetTypeFromProgID("iTunes.Application")
-            ?? throw new InvalidOperationException("iTunes for Windows isn't installed (no iTunes.Application).");
-        object app = Activator.CreateInstance(type)!;
+        object app = Activator.CreateInstance(Com.ITunesType())!;
         var readAt = DateTimeOffset.Now;
 
         object source = Get(app, "LibrarySource");

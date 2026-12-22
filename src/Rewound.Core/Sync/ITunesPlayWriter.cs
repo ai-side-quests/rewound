@@ -39,10 +39,7 @@ public static class ITunesPlayWriter
     public static IReadOnlyList<PlayPushResult> Push(IReadOnlyList<PlayPushItem> items, bool apply,
                                                      Action<int, int>? progress = null, CancellationToken cancel = default)
     {
-        if (!ITunesComReader.IsITunesRunning()) throw new InvalidOperationException("Open iTunes first, then try again.");
-        var type = Type.GetTypeFromProgID("iTunes.Application")
-            ?? throw new InvalidOperationException("iTunes for Windows isn't installed (no iTunes.Application).");
-        object app = Activator.CreateInstance(type)!;
+        object app = Com.ITunes();
         object tracks = Get(Get(app, "LibraryPlaylist")!, "Tracks")!;
 
         var results = new List<PlayPushResult>(items.Count);

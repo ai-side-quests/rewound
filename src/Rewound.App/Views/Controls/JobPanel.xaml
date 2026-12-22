@@ -19,9 +19,10 @@
 
         <Border Style="{StaticResource Banner}" Tag="{Binding BannerTone}" Margin="0,16,0,0" Visibility="{Binding HasBanner, Converter={StaticResource Visible}}">
             <DockPanel>
-                <TextBlock x:Name="BannerIcon" DockPanel.Dock="Left" Margin="0,0,10,0" Text="&#xE73E;">
+                <TextBlock x:Name="BannerIcon" DockPanel.Dock="Left" Margin="0,0,10,0">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
+                            <Setter Property="Text" Value="&#xE73E;"/>
                             <Setter Property="Foreground" Value="{DynamicResource Success}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding BannerTone}" Value="warn">

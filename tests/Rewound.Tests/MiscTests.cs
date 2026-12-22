@@ -20,6 +20,13 @@ public class TrackKeyTests
     public void Normalizes(string input, string expected) => Assert.Equal(expected, TrackKey.Normalize(input));
 
     [Fact]
+    public void Says_why_iTunes_cant_be_reached_as_administrator()
+    {
+        Assert.Contains("Start menu", Rewound.Core.Library.Com.NoITunesText(asAdministrator: true));
+        Assert.DoesNotContain("administrator", Rewound.Core.Library.Com.NoITunesText(asAdministrator: false));
+    }
+
+    [Fact]
     public void Repairs_artist_and_title_packed_into_a_file_name()
     {
         Assert.Equal(TrackKey.Loose("Some Artist", "Some Song"), TrackKey.Loose("", " - Some Artist - Some Song.MP3"));

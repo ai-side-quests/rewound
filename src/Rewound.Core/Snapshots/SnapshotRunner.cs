@@ -145,6 +145,11 @@ public sealed class SnapshotRunner(RewoundStore store)
                 say.Warn($"iTunes didn't answer (error 0x{e.HResult:X8}); it may still be starting. Using its shared library file instead.");
                 AppLog.Error("iTunes COM failed; falling back to the XML.", e);
             }
+            catch (ITunesUnavailableException e) when (from is "auto")
+            {
+                say.Warn($"{e.Message} Using iTunes' shared library file for now.");
+                AppLog.Error("iTunes can't be reached; falling back to the XML.", e);
+            }
         }
         if (from is "xml" or "auto" && ITunesXmlReader.Find() is { } xml)
         {

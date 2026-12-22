@@ -15,6 +15,7 @@ public static class Releases
             "If your iPhone stops answering in the middle of a copy, Rewound gives up after a while instead of waiting forever, and doesn't keep the unfinished copy.",
             "Fixed: a song you bought again could top Most Obsessed with the plays of your old copy. Most Obsessed now counts only plays since you got the copy you have; the old plays still count in the all-time lists.",
             "Fixed: Library health could list songs you don't own as missing from your iPhone. They were leftovers from Apple Music that the iPhone keeps out of sight; Rewound now skips them.",
+            "Opened as administrator, Rewound couldn't reach iTunes from the Microsoft Store and said it wasn't installed. It now opens itself again as a normal program.",
         ]),
         new("0.9.0", new DateOnly(2026, 12, 16), "Installer and updates",
         [

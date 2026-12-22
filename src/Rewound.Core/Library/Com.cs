@@ -4,6 +4,9 @@ using Rewound.Core.Text;
 
 namespace Rewound.Core.Library;
 
+/// <summary>Rewound can't get to iTunes at all; the message says what to do.</summary>
+public sealed class ITunesUnavailableException(string message) : InvalidOperationException(message);
+
 /// <summary>Late-bound calls into iTunes' COM objects.</summary>
 internal static class Com
 {
@@ -51,8 +54,15 @@ internal static class Com
     public static object ITunes()
     {
         if (!ITunesComReader.IsITunesRunning()) throw new InvalidOperationException("Open iTunes first, then try again.");
-        var type = Type.GetTypeFromProgID("iTunes.Application")
-            ?? throw new InvalidOperationException("iTunes for Windows isn't installed (no iTunes.Application).");
-        return Activator.CreateInstance(type)!;
+        return Activator.CreateInstance(ITunesType())!;
     }
+
+    /// <summary>iTunes' COM class. The Microsoft Store's iTunes doesn't show it to programs running as administrator (NOTES §4).</summary>
+    public static Type ITunesType() =>
+        Type.GetTypeFromProgID("iTunes.Application") ?? throw new ITunesUnavailableException(NoITunesText(Environment.IsPrivilegedProcess));
+
+    internal static string NoITunesText(bool asAdministrator) => asAdministrator
+        ? "Rewound is running as administrator, and iTunes from the Microsoft Store can't be reached that way. " +
+          "Quit Rewound and open it from the Start menu."
+        : "Windows can't find iTunes. If it's installed, open it once and try again.";
 }

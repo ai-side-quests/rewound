@@ -22,6 +22,7 @@ namespace Rewound.App;
 /// --slow-itunes (with --screenshot): show the "iTunes takes about 5 minutes to open" warning as if it applied.
 /// --update &lt;version&gt; (with --screenshot): show that version as available, without asking GitHub.
 /// --updated: an update was just installed (the installer reopens Rewound with it): open on the Changelog.
+/// --reopened: it was opened as administrator and started itself again as a normal program (Elevation).
 /// --tray: started with Windows; in tray mode the window stays hidden until the tray icon is clicked.
 /// --tray-mode on|off: turn tray mode (and starting with Windows) on or off for this copy, then quit without a
 /// window. The installer's "Run Rewound in the system tray when Windows starts" checkbox uses it.
@@ -59,6 +60,8 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        string? stillAdministrator = null;
+        if (screenshot is null && Elevation.ReopenNormally(args, out stillAdministrator)) { Shutdown(); return; }
         if (screenshot is null)
         {
             _running = new Mutex(false, RunningMutex);
@@ -69,6 +72,8 @@ public partial class App : Application
         var profile = new Profile(settings, Option("--data"));
         AppLog.Initialize(profile.DataFolder);
         AppLog.Info($"{AppInfo.Name} {AppInfo.Version} started.");
+        if (args.Contains(Elevation.ReopenedArgument)) AppLog.Info("It was opened as administrator, so it opened itself again as a normal program.");
+        if (stillAdministrator != null) AppLog.Info($"Running as administrator: couldn't open as a normal program ({stillAdministrator}).");
         DispatcherUnhandledException += (_, x) =>
         {
             x.Handled = true;
