@@ -151,13 +151,26 @@ public sealed class SnapshotService(RewoundStore store)
         t.Album = meta.Album;
         t.AlbumArtist = meta.AlbumArtist;
         t.Genre = meta.Genre.Length > 0 ? meta.Genre : (phone?.Genre ?? t.Genre);
-        if (meta.DurationMs > 0) t.DurationMs = meta.DurationMs;
+        if (meta.DurationMs > 0) t.DurationMs = ExactLength(meta.DurationMs, phone?.DurationMs ?? 0, t.DurationMs);
         t.Key = TrackKey.For(t.Artist, t.Title, t.Album);
         t.DateAdded = AppleTime.Earliest(t.DateAdded, AppleTime.Earliest(phone?.DateAdded, itunes?.DateAdded));
         t.DatePurchased = AppleTime.Earliest(t.DatePurchased, AppleTime.Earliest(phone?.DatePurchased, itunes?.DatePurchased));
         if (phone?.PhonePid != null) t.PhonePid = phone.PhonePid;
         if (itunes?.ITunesPid != null) t.ITunesPid = itunes.ITunesPid;
         else if (phone?.ITunesPid != null && t.ITunesPid is null) t.ITunesPid = phone.ITunesPid;
+    }
+
+    /// <summary>
+    /// Live iTunes gives a song's length in whole seconds, rounded down; the phone and iTunes' XML give milliseconds. When
+    /// <paramref name="length"/> is such a rounded one, this is the exact length it stands for: the phone's, else the one
+    /// already known. Without it, minutes would be about half a second per play low, and move with how iTunes was read.
+    /// </summary>
+    internal static long ExactLength(long length, long phone, long known)
+    {
+        if (length % 1000 != 0) return length;
+        foreach (long exact in (ReadOnlySpan<long>)[phone, known])
+            if (exact > length && exact < length + 1000) return exact;
+        return length;
     }
 
     public sealed record PairingPreview(int Total, int ById, int ByName, int PhoneOnly, int ITunesOnly);

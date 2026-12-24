@@ -68,6 +68,39 @@ public class SnapshotServiceTests
         Assert.Equal("I9", store.Tracks().Single(t => t.Title == "Other").ITunesPid);
     }
 
+    [Theory]
+    [InlineData(214_000, 214_073, 0, 214_073)]         // live iTunes rounds down: the phone's length is the exact one
+    [InlineData(214_000, 0, 214_073, 214_073)]         // the phone wasn't read: keep the exact one already known
+    [InlineData(214_000, 214_999, 214_073, 214_999)]   // the phone's is newer than the known one
+    [InlineData(206_000, 206_315, 214_073, 206_315)]   // the song was trimmed
+    [InlineData(206_000, 214_073, 214_073, 206_000)]   // trimmed in iTunes, not synced yet: not the old length
+    [InlineData(214_000, 215_000, 0, 214_000)]         // a whole second apart isn't rounding
+    [InlineData(214_000, 213_900, 0, 214_000)]         // nor is a shorter one
+    [InlineData(214_080, 214_073, 214_073, 214_080)]   // the XML's own milliseconds stay
+    [InlineData(214_000, 0, 0, 214_000)]
+    public void Whole_second_lengths_from_iTunes_become_exact(long itunes, long phone, long known, long expected) =>
+        Assert.Equal(expected, SnapshotService.ExactLength(itunes, phone, known));
+
+    [Fact]
+    public void Song_lengths_dont_depend_on_how_iTunes_was_read()
+    {
+        using var tmp = new TempFolder();
+        using var store = RewoundStore.Open(tmp.Path);
+        var device = store.AddDevice("UDID-1", "Test iPhone", T0);
+        var svc = new SnapshotService(store);
+        LibraryTrack OnPhone() => Phone("P1", "Song", "A", 5, sync: "I1", ms: 200_491);
+        long Length() => store.Tracks().Single().DurationMs;
+
+        svc.Take(new SnapshotRequest(Read(LibrarySource.Phone, T0, OnPhone()), Read(LibrarySource.ITunes, T0, ITunes("I1", "Song", "A", 5, ms: 200_000)),
+            device, SnapshotKinds.Manual));
+        Assert.Equal(200_491, Length());
+        svc.Take(new SnapshotRequest(null, Read(LibrarySource.ITunes, T0.AddDays(1), ITunes("I1", "Song", "A", 6, ms: 200_000)), null, SnapshotKinds.Manual));
+        Assert.Equal(200_491, Length());
+        svc.Take(new SnapshotRequest(Read(LibrarySource.Phone, T0.AddDays(2), OnPhone()), Read(LibrarySource.ITunes, T0.AddDays(2), ITunes("I1", "Song", "A", 6, ms: 200_491)),
+            device, SnapshotKinds.Manual));
+        Assert.Equal(200_491, Length());
+    }
+
     [Fact]
     public void Keeps_the_earliest_added_and_purchased_dates()
     {

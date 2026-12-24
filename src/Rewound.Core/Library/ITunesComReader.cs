@@ -113,7 +113,7 @@ public static class ITunesComReader
             Album = Text(t, "Album"),
             AlbumArtist = Convert.ToString(TryGet(t, "AlbumArtist"))?.Trim() ?? "",
             Genre = genre,
-            DurationMs = (long)Math.Round(seconds * 1000),
+            DurationMs = (long)Math.Round(seconds * 1000),   // whole seconds, rounded down: SnapshotService.ExactLength
             Plays = Math.Max(0, Convert.ToInt32(Get(t, "PlayedCount"))),
             Skips = TryGet(t, "SkippedCount") is { } sc ? Math.Max(0, Convert.ToInt32(sc)) : null,
             Rating = rating > 0 && !ratingKindComputed ? Math.Clamp(rating, 0, 100) : null,

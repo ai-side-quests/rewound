@@ -113,7 +113,8 @@ Read this before implementing. Each item cost real time to discover.
   songs were linked, so the push had nothing to do; it matters for songs re-bought or re-added under a new ID.
 - The prototype created **"(from iPhone)"** copies whenever a playlist name existed, and re-runs multiplied them.
   They had to be deleted and renamed by hand several times. **This is what §9 of the spec must eliminate.**
-- iTunes `Duration` is seconds (float); phone `total_time_ms` is ms.
+- iTunes `Duration` (COM) is whole seconds, rounded down (measured 12/24/2026: 1-999 ms short, 491 on average); the XML's
+  `Total Time` and the phone's `total_time_ms` are exact ms.
 - **The Microsoft Store build of iTunes** registers `iTunes.Application` as packaged COM. On 12/06/2026, with iTunes
   open and the phone connected, every client (Rewound and plain PowerShell) waited ~36 s and then got
   `CO_E_SERVER_EXEC_FAILURE` (0x80080005); neither process was elevated. The cause: iTunes can take **~4 minutes**

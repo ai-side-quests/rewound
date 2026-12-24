@@ -7,6 +7,10 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.11.1", new DateOnly(2026, 12, 24), "Exact minutes",
+        [
+            "Fixed: minutes were about 0.2% low, and could go down a little between snapshots without any plays going missing. While iTunes is open it gives song lengths in whole seconds, rounded down; Rewound now uses the exact lengths from your iPhone. Your minutes correct themselves at your next snapshot.",
+        ]),
         new("0.11.0", new DateOnly(2026, 12, 23), "All time",
         [
             "Rewind has a new All time view, next to the year: your total minutes, plays, and top songs, artists, albums and genres, by every play your iPhone and iTunes remember.",
