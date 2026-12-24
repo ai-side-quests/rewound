@@ -42,7 +42,7 @@ Assume non-technical users for everything except installation of iTunes itself.
 - **Storage:** one SQLite database per profile (`Microsoft.Data.Sqlite`) + plain files for exports.
 - **Images:** share cards are HTML drawn in an off-screen WebView2 and captured at their exact size (no extra library; WebView2 is already there for the Rewind pages).
 - **MP3 repair:** TagLib# for tags + a small frame scanner in C# (see §10). Do not bundle ffmpeg.
-- **OCR (Spotify screenshots):** `Windows.Media.Ocr` through the Windows SDK projection.
+- **OCR (Spotify screenshots, skipped for now):** `Windows.Media.Ocr` through the Windows SDK projection.
 
 Keep the installed footprint small and dependencies few; no heavy third-party UI component suites.
 
@@ -224,7 +224,7 @@ Turn Wrapped results into real playlists the user can play on their phone.
   - Count a play when `ms_played >= 30000`. Filter to the chosen year. If a Wrapped JSON (top genres etc.) is present, use its genres.
   - Convert to the same share-file shape and treat like any other participant.
   - Built: `SpotifyImport.cs` reads a zip (in memory, 256 MB per file at most) or a folder, prefers extended history when both are present, skips entries with no track name (podcasts, audiobooks), and counts minutes from every music stream (plays from ≥ 30 s ones). Account data's `endTime` is read as UTC. The year defaults to the page's (or the latest year in the data, in the CLI). The person's name is asked for, since the data has none worth using.
-- **Screenshot import (fallback):** read Wrapped slide screenshots with Windows' built-in OCR (`Windows.Media.Ocr`) to extract top 5 songs/artists and minutes. Mark as "approximate". Lower priority — build last. *(Not built yet: moved to milestone 7.)*
+- **Screenshot import (fallback; skipped for now, 12/23/2026: the data download is exact and already works):** read Wrapped slide screenshots with Windows' built-in OCR (`Windows.Media.Ocr`) to extract top 5 songs/artists and minutes. Mark as "approximate". Lower priority — build last. *(Not built yet: moved to milestone 7.)*
 
 ### Comparison views
 - **One-on-one card:** taste match %, shared artists, who listened more, each person's #1.
@@ -276,7 +276,7 @@ Scan (on demand, and summarized after each sync):
 - Exclusions.
 - Updates: check now, auto-check on/off.
 - Export all data (zip of the data folder) / Import data (for moving PCs).
-- Demo mode (synthetic data; never mixes with real data).
+- Demo mode (synthetic data; never mixes with real data). Skipped 12/23/2026: not needed.
 - Diagnostics: "Create diagnostic file" (see §12).
 
 ## 12. Robustness
@@ -319,7 +319,7 @@ Build and ship in this order; each milestone should be usable on its own.
 4. **Library health + play-count push + Rewound playlists** (all with previews). Playlist sync turned out to be iTunes' job (§9).
 5. **Share images, share files, comparison (2–10), Spotify data import.**
 6. **Installer, GitHub Actions release, updater.**
-7. **Nice-to-haves:** Wi-Fi snapshots, screenshot OCR import, demo mode polish, all-time view.
+7. **Nice-to-haves:** Wi-Fi snapshots (0.10.0) and the all-time view (0.11.0), both done. Screenshot OCR import and demo mode were skipped (12/23/2026).
 
 ## 16. Out of scope
 
