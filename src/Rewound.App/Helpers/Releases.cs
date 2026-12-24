@@ -7,7 +7,7 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
-        new("0.10.0", new DateOnly(2026, 12, 22), "Snapshots over Wi-Fi",
+        new("0.10.0", new DateOnly(2026, 12, 23), "Snapshots over Wi-Fi",
         [
             "Snapshots work over Wi-Fi, automatic ones included: turn on \"Sync with this iPhone over Wi-Fi\" in iTunes, and your iPhone only has to be on the same network as this PC.",
             "An iPhone on Wi-Fi drops off for a moment now and then to save power. Rewound now waits for it to come back and tries again if a copy was cut off, instead of saying \"isn't connected\" and counting a failed try.",
