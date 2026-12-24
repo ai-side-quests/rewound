@@ -7,6 +7,14 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.11.0", new DateOnly(2026, 12, 23), "All time",
+        [
+            "Rewind has a new All time view, next to the year: your total minutes, plays, and top songs, artists, albums and genres, by every play your iPhone and iTunes remember.",
+            "It also shows when you found your music: how many songs and artists you added each year, the best find of each year, and the artists you met in it.",
+            "If a whole library arrived on one day, as when it moves to another computer, its songs are left out of those discovery pages (and the page says so), since the day you really found them isn't known.",
+            "Once Rewound has recorded more than one year, a Year by year page puts them side by side. Share and Save a copy work for all time too.",
+            "In a narrow window, Refresh and Save a copy on the Rewind page shrink to their icons so nothing is cut off.",
+        ]),
         new("0.10.0", new DateOnly(2026, 12, 23), "Snapshots over Wi-Fi",
         [
             "Snapshots work over Wi-Fi, automatic ones included: turn on \"Sync with this iPhone over Wi-Fi\" in iTunes, and your iPhone only has to be on the same network as this PC.",

@@ -10,7 +10,7 @@ using Rewound.Core.Wrapped;
 namespace Rewound.App.ViewModels;
 
 /// <summary>
-/// Rewind (SPEC §7): the year's report as story pages. The pages are HTML in WebView2 (Web\rewind.*); this builds
+/// Rewind (SPEC §7): the year's report, or the all-time one, as story pages. The pages are HTML in WebView2 (Web\rewind.*); this builds
 /// the report and hands the page what to show as a JSON message. Saving a copy and finalizing a year are here too.
 /// </summary>
 public sealed partial class RewindViewModel : PageViewModel
@@ -20,7 +20,8 @@ public sealed partial class RewindViewModel : PageViewModel
     readonly Profile _profile;
     readonly ThemeManager _themes;
     List<int> _years = [];
-    WrappedReport? _report;
+    WrappedReport? _report;         // the year on screen, or null when it's the all-time view
+    AllTimeReport? _allTime;
     string? _builtFor;
     int _loads;
 
@@ -43,6 +44,17 @@ public sealed partial class RewindViewModel : PageViewModel
 
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(PreviousYearCommand), nameof(NextYearCommand))]
     public partial int Year { get; set; } = DateTime.Now.Year;
+
+    /// <summary>The all-time view (SPEC §7.11) instead of one year.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsOneYear)), NotifyCanExecuteChangedFor(nameof(PreviousYearCommand), nameof(NextYearCommand), nameof(FinalizeCommand))]
+    public partial bool IsAllTime { get; set; }
+    public bool IsOneYear { get => !IsAllTime; set => IsAllTime = !value; }
+
+    partial void OnIsAllTimeChanged(bool value)
+    {
+        BannerText = "";
+        _ = Load(false);
+    }
 
     [ObservableProperty] public partial string Caption { get; set; } = "Your year in music, one page at a time.";
     [ObservableProperty] public partial string FinalizedText { get; set; } = "";
@@ -78,8 +90,8 @@ public sealed partial class RewindViewModel : PageViewModel
     /// <summary>Goes to another page of the window (Ctrl+1 to Ctrl+7 pressed inside the story pages).</summary>
     public Action<Page>? GoTo { get; set; }
 
-    /// <summary>The Rewind on screen, if one is built.</summary>
-    public WrappedReport? Report => _report;
+    /// <summary>What's on screen, if it's built: a <see cref="WrappedReport"/> or an <see cref="AllTimeReport"/>.</summary>
+    public object? Report => (object?)_report ?? _allTime;
 
     public string ThemeMessage(bool motion) => JsonSerializer.Serialize(_themes.WebTheme(motion));
 
@@ -91,11 +103,13 @@ public sealed partial class RewindViewModel : PageViewModel
     {
         int load = ++_loads;
         int year = Year;
+        bool allTime = IsAllTime;
+        object? shown = Report;
         string? builtFor = _builtFor;
         IsBuilding = true;
         try
         {
-            var (years, report, key, finalized) = await Task.Run<(List<int>, WrappedReport?, string, DateTimeOffset?)>(() =>
+            var (years, report, key, finalized) = await Task.Run<(List<int>, object?, string, DateTimeOffset?)>(() =>
             {
                 using var store = _profile.Open();
                 var snapshots = store.Snapshots();
@@ -104,8 +118,9 @@ public sealed partial class RewindViewModel : PageViewModel
                 if (!ys.Contains(year)) year = ys[^1];
                 var source = ProfileSettings.CountSource(store);
                 // Exclusions change the stats too, so they're part of what the Rewind was built for.
-                string k = $"{year}|{snapshots[^1].Id}|{source}|{string.Join(";", store.Exclusions().Select(e => $"{e.Kind}:{e.Value}"))}";
-                if (!force && k == builtFor) return (ys, _report, k, null);
+                string k = $"{(allTime ? "all" : year)}|{snapshots[^1].Id}|{source}|{string.Join(";", store.Exclusions().Select(e => $"{e.Kind}:{e.Value}"))}";
+                if (!force && k == builtFor) return (ys, shown, k, null);
+                if (allTime) return (ys, new AllTimeBuilder(store).Build(new AllTimeOptions { CountSource = source }), k, null);
                 var r = new WrappedBuilder(store).Build(new WrappedOptions { Year = year, CountSource = source });
                 return (ys, r, k, store.FinalizedReport(year)?.GeneratedAt);
             });
@@ -116,6 +131,7 @@ public sealed partial class RewindViewModel : PageViewModel
             if (report is null)
             {
                 _report = null;
+                _allTime = null;
                 _builtFor = null;
                 HasReport = false;
                 if (Share.IsOpen) Share.CloseCommand.Execute(null);
@@ -125,14 +141,19 @@ public sealed partial class RewindViewModel : PageViewModel
                     "Rewound counts your plays between snapshots. Take your first snapshot on Home or Snapshots, and your Rewind starts from there."));
                 return;
             }
-            if (ReferenceEquals(report, _report)) return;   // nothing changed since it was built
+            if (ReferenceEquals(report, Report)) return;   // nothing changed since it was built
 
-            _report = report;
+            _report = report as WrappedReport;
+            _allTime = report as AllTimeReport;
             _builtFor = key;
-            Year = report.Year;
             HasReport = true;
-            bool sofar = report.Period.To < new DateTimeOffset(report.Year, 12, 31, 0, 0, 0, report.Period.To.Offset);
-            Caption = $"Your {report.Year}{(sofar ? " so far" : "")}, from your snapshots up to {report.Period.EndSnapshotAt.LocalDateTime:MM/dd/yyyy}.";
+            if (_report is { } r)
+            {
+                Year = r.Year;
+                bool sofar = r.Period.To < new DateTimeOffset(r.Year, 12, 31, 0, 0, 0, r.Period.To.Offset);
+                Caption = $"Your {r.Year}{(sofar ? " so far" : "")}, from your snapshots up to {r.Period.EndSnapshotAt.LocalDateTime:MM/dd/yyyy}.";
+            }
+            else Caption = $"Every play your iPhone and iTunes remember, up to {_allTime!.UpTo.LocalDateTime:MM/dd/yyyy}.";
             FinalizedText = finalized is { } f ? $"Finalized {f.LocalDateTime:MM/dd/yyyy}" : "";
             Show(JsonSerializer.Serialize(new { type = "report", page = PageId, report }, Compact));
             if (Share.IsOpen) OpenShare();
@@ -191,35 +212,37 @@ public sealed partial class RewindViewModel : PageViewModel
 
     [RelayCommand(CanExecute = nameof(CanPrevious))]
     void PreviousYear() { Year = _years.Where(y => y < Year).Max(); BannerText = ""; _ = Load(false); }
-    bool CanPrevious() => !IsBuilding && _years.Any(y => y < Year);
+    bool CanPrevious() => !IsBuilding && !IsAllTime && _years.Any(y => y < Year);
 
     [RelayCommand(CanExecute = nameof(CanNext))]
     void NextYear() { Year = _years.Where(y => y > Year).Min(); BannerText = ""; _ = Load(false); }
-    bool CanNext() => !IsBuilding && _years.Any(y => y > Year);
+    bool CanNext() => !IsBuilding && !IsAllTime && _years.Any(y => y > Year);
 
     [RelayCommand(CanExecute = nameof(NotBuilding))]
     Task Refresh() { BannerText = ""; return Load(true); }
     bool NotBuilding() => !IsBuilding;
 
-    /// <summary>Saves the report as JSON in the profile's exports folder (and in the profile, like "wrapped --save").</summary>
+    /// <summary>Saves the report as JSON in the profile's exports folder (a year's also in the profile, like "wrapped --save").</summary>
     [RelayCommand(CanExecute = nameof(CanUse))]
     async Task Save()
     {
-        if (_report is not { } report) return;
+        if (Report is not { } report) return;
+        var year = report as WrappedReport;
         try
         {
             string file = await Task.Run(() =>
             {
                 string json = JsonSerializer.Serialize(report, WrappedBuilder.Json);
-                string path = Path.Combine(_profile.DataFolder, "exports", $"Rewind {report.Year}.json");
+                string path = Path.Combine(_profile.DataFolder, "exports", $"{FileTitle}.json");
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllText(path, json, new UTF8Encoding(false));
+                if (year is null) return path;
                 using var store = _profile.Open();
-                store.SaveReport(new ReportRow(report.Year, report.GeneratedAt, false, json));
+                store.SaveReport(new ReportRow(year.Year, year.GeneratedAt, false, json));
                 return path;
             });
             SavedFile = file;
-            Banner($"Saved a copy of your {report.Year} Rewind to {file}.", "good");
+            Banner($"Saved a copy of your {year?.Year.ToString() ?? "all-time"} Rewind to {file}.", "good");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
         {
@@ -230,7 +253,7 @@ public sealed partial class RewindViewModel : PageViewModel
     }
 
     /// <summary>Keeps this Rewind as the one next year's compares with (arrows on the top lists, minutes change).</summary>
-    [RelayCommand(CanExecute = nameof(CanUse))]
+    [RelayCommand(CanExecute = nameof(CanFinalize))]
     async Task Finalize()
     {
         if (_report is not { } report) return;
@@ -259,13 +282,17 @@ public sealed partial class RewindViewModel : PageViewModel
     }
 
     bool CanUse() => HasReport && !IsBuilding;
+    bool CanFinalize() => CanUse() && !IsAllTime;
+
+    /// <summary>The name for files and folders made from what's on screen.</summary>
+    string FileTitle => _report is { } r ? $"Rewind {r.Year}" : "Rewind all time";
 
     [RelayCommand(CanExecute = nameof(CanUse))]
     void OpenShare()
     {
-        if (_report is { } report)
-            Share.Open("Share your Rewind", [.. ShareRenderer.Cards.Select(c => new ShareCardSpec(c.Id, c.Id, c.Title, report))],
-                report, $"Rewind {report.Year}");
+        if (Report is { } report)
+            Share.Open(IsAllTime ? "Share your all-time Rewind" : "Share your Rewind",
+                [.. ShareRenderer.CardsFor(report).Select(c => new ShareCardSpec(c.Id, c.Id, c.Title, report))], report, FileTitle);
     }
 
     [RelayCommand] void ShowSaved() => Shell.Reveal(SavedFile);

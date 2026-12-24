@@ -339,7 +339,7 @@ public sealed class WrappedBuilder(RewoundStore store)
 
     // ------------------------------------------------------------------ ranking
 
-    static List<RankedItem> RankSongs(IEnumerable<(TrackRow track, double plays)> items, List<RankedItem>? previous, int take = Keep)
+    internal static List<RankedItem> RankSongs(IEnumerable<(TrackRow track, double plays)> items, List<RankedItem>? previous, int take = Keep)
     {
         var ranked = items.Where(x => x.plays >= 0.5)
             .OrderByDescending(x => x.plays).ThenByDescending(x => x.plays * x.track.DurationMs).ThenBy(x => x.track.Title)
@@ -350,7 +350,7 @@ public sealed class WrappedBuilder(RewoundStore store)
     static RankedItem Song(int rank, TrackRow t, double plays) =>
         new(rank, t.Key, t.Title, t.DisplayArtist, (int)Math.Round(plays), Math.Round(plays * t.DurationMs / 60000.0, 1)) { TrackId = t.Id };
 
-    static List<RankedItem> Rank<TGroup>(IEnumerable<TGroup> groups, Func<TGroup, string> key, Func<TGroup, string> title,
+    internal static List<RankedItem> Rank<TGroup>(IEnumerable<TGroup> groups, Func<TGroup, string> key, Func<TGroup, string> title,
         Func<TGroup, string> subtitle, List<RankedItem>? previous, int take = Keep)
         where TGroup : IEnumerable<(TrackRow track, double plays)>
     {
@@ -387,9 +387,9 @@ public sealed class WrappedBuilder(RewoundStore store)
         return result;
     }
 
-    static string AlbumArtist(TrackRow t) => string.IsNullOrWhiteSpace(t.AlbumArtist) ? t.DisplayArtist : t.AlbumArtist.Trim();
+    internal static string AlbumArtist(TrackRow t) => string.IsNullOrWhiteSpace(t.AlbumArtist) ? t.DisplayArtist : t.AlbumArtist.Trim();
 
-    static string Plural(int n, string word) => $"{n:N0} {word}{(n == 1 ? "" : "s")}";
+    internal static string Plural(int n, string word) => $"{n:N0} {word}{(n == 1 ? "" : "s")}";
 
     // ------------------------------------------------------------------ time
 
@@ -402,7 +402,7 @@ public sealed class WrappedBuilder(RewoundStore store)
             .FirstOrDefault();
 
     /// <summary>"a", "a and b", "a, b and c".</summary>
-    static string Join(IReadOnlyList<string> items) =>
+    internal static string Join(IReadOnlyList<string> items) =>
         items.Count <= 1 ? string.Concat(items) : $"{string.Join(", ", items.Take(items.Count - 1))} and {items[^1]}";
 
     static DateTimeOffset Local(TimeZoneInfo tz, int year, int month, int day)

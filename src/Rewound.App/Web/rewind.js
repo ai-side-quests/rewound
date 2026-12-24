@@ -1,4 +1,5 @@
-// Rewind story pages. The app sends the year's report (the same JSON as "rewound wrapped") and the theme's colors;
+// Rewind story pages. The app sends the year's report (the same JSON as "rewound wrapped"), or the all-time one
+// ("rewound alltime"), and the theme's colors;
 // this turns them into pages to flip through. Every name from the library goes in as text, never as HTML.
 (() => {
   'use strict';
@@ -126,6 +127,7 @@
   // ------------------------------------------------------------------ the pages
 
   function build(r) {
+    if (r.kind === 'allTime') return buildAllTime(r);
     const out = [];
     const page = (id, label, mood, render) => out.push({ id, label, mood, render });
     const first = r.mode === 'firstYear';
@@ -339,11 +341,7 @@
       rise(h('h2', null, sofar ? `That's your ${year} so far${r.profile ? `, ${r.profile}` : ''}` : `That was your ${year}${r.profile ? `, ${r.profile}` : ''}`), 1),
       h('div', { class: 'figs', style: { 'margin-top': '18px' } },
         fig(N(t.minutes), 'minutes', 2), fig(N(t.plays), 'plays', 3), fig(N(t.songs), 'songs', 4), fig(N(t.artists), 'artists', 5)),
-      rise(h('div', { class: 'sum' },
-        h('div', null, h('h3', null, 'Top songs'), h('ol', null, r.topSongs.slice(0, 5).map(s =>
-          h('li', { title: `${s.title} · ${s.subtitle}` }, h('b', null, String(s.rank)), s.title, h('span', null, ` · ${s.subtitle}`))))),
-        h('div', null, h('h3', null, 'Top artists'), h('ol', null, r.topArtists.slice(0, 5).map(s =>
-          h('li', { title: s.title }, h('b', null, String(s.rank)), s.title))))), 6),
+      rise(topFives(r), 6),
       h('div', { class: 'notes' },
         (r.notes || []).map(n => h('p', null, n)),
         h('p', null, `Made with Rewound on ${dateTime(r.generatedAt)} from your snapshots up to ${date(r.period.endSnapshotAt)}.`)),
@@ -352,7 +350,161 @@
     return out;
   }
 
+  // The all-time view. Pages it shares with a year's Rewind have the same ids, so switching stays on the page.
+  function buildAllTime(r) {
+    const out = [];
+    const page = (id, label, mood, render) => out.push({ id, label, mood, render });
+    const who = r.profile ? `${r.profile}'s` : 'Your';
+    const t = r.totals;
+    const finds = r.finds || [], years = r.years || [], mass = r.massAdditions || [];
+    const since = date(r.countingSince);
+    const by = 'By every play your iPhone and iTunes remember';
+
+    page('intro', 'All time', 'hero', () => [
+      rise(h('p', { class: 'kicker' }, 'Rewound'), 0),
+      rise(h('h1', null, `${who} all-time`, h('br'), 'Rewind'), 1),
+      rise(h('p', { class: 'lede' }, `Every play your iPhone and iTunes remember, up to ${date(r.upTo)}, and when you found the music in your library.`), 2),
+      rise(h('p', null, h('span', { class: 'badge' }, 'All time')), 3),
+      (r.leftOut || []).length > 0 && rise(h('div', { class: 'aside' },
+        'Leaving out ', ...joined(r.leftOut.map(n => h('b', null, n))), ` (${count(r.leftOutSongs, 'song')}). You can change this in Settings.`), 3),
+      h('p', { class: 'fine', style: { 'margin-top': 'auto' } }, 'Press the right arrow, or the button on the right, to start.'),
+    ]);
+
+    page('minutes', 'Minutes listened', 'pink', () => [
+      rise(h('p', { class: 'kicker' }, 'Minutes listened, all time'), 0),
+      rise(h('div', { class: 'huge' }, N(t.minutes), h('small', null, 'minutes')), 1),
+      rise(h('p', { class: 'lede' }, `That's about ${count(t.hours, 'hour')}${t.hours >= 48 ? `, or ${nf1.format(t.hours / 24)} days,` : ''} of music.`), 2),
+      rise(h('div', { class: 'aside' }, 'Rewound took its first snapshot on ', h('b', null, since),
+        '. Plays from before that count here too, but there\'s no telling which year they were in.'), 3),
+      h('div', { class: 'figs', style: { 'margin-top': 'auto', 'padding-top': '18px' } },
+        fig(N(t.plays), t.plays === 1 ? 'play' : 'plays', 4),
+        fig(N(t.songs), t.songs === 1 ? 'different song' : 'different songs', 5),
+        fig(N(t.artists), t.artists === 1 ? 'different artist' : 'different artists', 6)),
+    ]);
+
+    const top = r.topSongs[0];
+    if (top) page('number-one', 'Your #1 song', 'violet', () => [
+      rise(h('p', { class: 'kicker' }, 'Your #1 song of all time'), 0),
+      h('div', { class: 'spot' },
+        rise(h('div', { class: 'title', title: top.title }, top.title), 1),
+        rise(h('div', { class: 'by' }, top.subtitle), 2)),
+      h('div', { class: 'figs' },
+        fig(N(top.plays), top.plays === 1 ? 'play' : 'plays', 3),
+        fig(N(top.minutes), 'minutes', 4),
+        r.topSongs.length > 1 && fig(N(top.plays - r.topSongs[1].plays), 'plays ahead of #2', 5)),
+      r.topSongs.length > 1 && rise(h('div', { class: 'next5' }, 'Then: ',
+        r.topSongs.slice(1, 5).map(s => h('span', null, h('b', null, `${s.rank}. ${s.title}`), ` · ${s.subtitle}`))), 6),
+    ]);
+
+    if (r.topSongs.length) page('songs', 'Top songs', 'pink', () => [
+      head('Top songs, all time', `Your top ${Math.min(10, r.topSongs.length)} songs`, `${by}.`),
+      list(r.topSongs.slice(0, 10), {}),
+    ]);
+    if (r.topArtists.length) page('artists', 'Top artists', 'green', () => [
+      head('Top artists, all time', `Your top ${Math.min(10, r.topArtists.length)} artists`, `${by}.`),
+      list(r.topArtists.slice(0, 10), { lead: true }),
+    ]);
+    if (r.topAlbums.length) page('albums', 'Top albums', 'amber', () => [
+      head('Top albums, all time', `Your top ${Math.min(10, r.topAlbums.length)} albums`, `${by}.`),
+      list(r.topAlbums.slice(0, 10), {}),
+    ]);
+    if (r.topGenres.length) page('genres', 'Top genres', 'cyan', () => [
+      head('Top genres, all time', `Your top ${Math.min(5, r.topGenres.length)} genres`, `${by}.`),
+      list(r.topGenres.slice(0, 5), { lead: true, one: true }),
+    ]);
+
+    // The recorded years next to each other: from the second one on.
+    if (years.length > 1) page('years', 'Year by year', 'violet', () => {
+      const whole = years.filter(y => !y.firstYear);
+      const peak = (whole.length ? whole : years).reduce((a, b) => b.minutes > a.minutes ? b : a);
+      const some = years.some(y => y.firstYear);
+      return [
+        head('Year by year', whole.length > 1 ? `${peak.year} was your biggest year` : 'Your years side by side', 'Minutes listened each year, as that year\'s Rewind counts them.'),
+        columns(years.map(y => ({
+          short: String(y.year), value: y.minutes, est: y.firstYear,
+          tip: [h('b', null, count(y.minutes, 'minute')), h('div', null, `${y.year}${y.soFar ? ' so far' : ''}: ${count(y.plays, 'play')} of ${count(y.songs, 'song')}`),
+            y.topSong && h('div', { class: 'k' }, `#1 song: ${y.topSong.title} · ${y.topSong.subtitle}`),
+            y.topArtist && h('div', { class: 'k' }, `#1 artist: ${y.topArtist.title}`),
+            y.firstYear && h('div', { class: 'k' }, `Only the songs added in ${y.year}: there's no snapshot from the start of it`)],
+        }))),
+        some && h('div', { class: 'key' }, h('span', null, h('i'), 'The whole year'), h('span', null, h('i', { class: 'est' }), 'Only the songs added that year (no snapshot from its start)')),
+        h('div', { class: 'tiles', style: { flex: 'none', 'margin-top': '14px' } }, years.slice(-4).map((y, k) => rise(h('div', { class: `tile${y.topSong ? '' : ' empty'}` },
+          h('div', { class: 'mo' }, `${y.year}${y.soFar ? ' so far' : ''}`),
+          h('div', { class: 't', title: y.topSong && y.topSong.title }, y.topSong ? y.topSong.title : 'No #1 song'),
+          y.topSong && h('div', { class: 's' }, y.topSong.subtitle),
+          y.topArtist && h('div', { class: 'fine' }, `#1 artist: ${y.topArtist.title}`)), k + 2))),
+      ];
+    });
+
+    // When the music was found.
+    const songs = finds.reduce((n, f) => n + f.newSongs, 0), artists = finds.reduce((n, f) => n + f.newArtists, 0);
+    const massNote = mass.length > 0 && rise(h('div', { class: 'aside', style: { 'max-width': 'none' } },
+      h('b', null, `${count(mass.reduce((n, m) => n + m.songs, 0), 'song')} left out: `),
+      ...joined(mass.map(m => `${N(m.songs)} were added on ${dateOnly(m.date)}`)),
+      ', all at once, as when a library moves to another computer. When you really found them isn\'t known.'), 4);
+    if (songs > 0) page('timeline', 'Discovery timeline', 'cyan', () => {
+      const big = finds.reduce((a, b) => b.newSongs > a.newSongs ? b : a);
+      return [
+        head('Discovery timeline', finds.length > 1 ? `${big.year} was your year for new music` : `The music you found in ${big.year}`,
+          'Songs added to your library each year, from the dates iTunes keeps.'),
+        columns(finds.map(f => ({
+          short: finds.length > 16 ? `'${pad(f.year % 100)}` : String(f.year), value: f.newSongs,
+          tip: [h('b', null, count(f.newSongs, 'new song')), h('div', null, `${f.year}: ${count(f.newArtists, 'new artist')}`),
+            f.bestSong && h('div', { class: 'k' }, `Played most since: ${f.bestSong.title} · ${f.bestSong.subtitle}`)],
+        })), { minTop: 4 }),
+        h('div', { class: 'figs', style: { 'margin-top': '16px' } },
+          fig(N(songs), songs === 1 ? 'song found' : 'songs found', 1),
+          fig(N(artists), artists === 1 ? 'artist found' : 'artists found', 2),
+          fig(String(big.year), `${count(big.newSongs, 'song')}, ${count(big.newArtists, 'new artist')}`, 3)),
+        massNote,
+      ];
+    });
+
+    const best = finds.filter(f => f.bestSong);
+    if (best.length) page('finds', 'Best find of each year', 'green', () => [
+      head('Best find of each year', best.length === 1 ? `Your best find of ${best[0].year}` : 'The keepers', 'From the songs you added each year, the one you\'ve played most since.'),
+      yearTiles(best, f => [f.bestSong.title, f.bestSong.subtitle, count(f.bestSong.plays, 'play')]),
+    ]);
+
+    const met = finds.filter(f => f.topArtists.length);
+    if (met.length) page('found-artists', 'The artists you found', 'amber', () => [
+      head('The artists you found', 'When you met them', 'The new artists of each year you\'ve played most since. An artist is new with their first song in your library.'),
+      yearTiles(met, f => [f.topArtists[0], f.topArtists.slice(1, 3).join(', '), count(f.newArtists, 'new artist')]),
+    ]);
+
+    page('summary', 'All time', 'hero', () => [
+      rise(h('p', { class: 'kicker' }, 'All time'), 0),
+      rise(h('h2', null, `That's everything so far${r.profile ? `, ${r.profile}` : ''}`), 1),
+      h('div', { class: 'figs', style: { 'margin-top': '18px' } },
+        fig(N(t.minutes), 'minutes', 2), fig(N(t.plays), 'plays', 3), fig(N(t.songs), 'songs', 4), fig(N(t.artists), 'artists', 5)),
+      rise(topFives(r), 6),
+      h('div', { class: 'notes' },
+        (r.notes || []).map(n => h('p', null, n)),
+        h('p', null, `Made with Rewound on ${dateTime(r.generatedAt)} from your snapshots up to ${date(r.upTo)}.`)),
+    ]);
+
+    return out;
+  }
+
   // ------------------------------------------------------------------ building blocks
+
+  // The top five songs and artists, next to each other.
+  function topFives(r) {
+    return h('div', { class: 'sum' },
+      h('div', null, h('h3', null, 'Top songs'), h('ol', null, r.topSongs.slice(0, 5).map(s =>
+        h('li', { title: `${s.title} · ${s.subtitle}` }, h('b', null, String(s.rank)), s.title, h('span', null, ` · ${s.subtitle}`))))),
+      h('div', null, h('h3', null, 'Top artists'), h('ol', null, r.topArtists.slice(0, 5).map(s =>
+        h('li', { title: s.title }, h('b', null, String(s.rank)), s.title)))));
+  }
+
+  // A tile per year, newest first: its title, the line under it and a small one.
+  function yearTiles(years, lines) {
+    return h('div', { class: 'tiles' }, [...years].reverse().map((f, k) => {
+      const [title, sub, small] = lines(f);
+      return rise(h('div', { class: 'tile', title: sub ? `${title} · ${sub}` : title },
+        h('div', { class: 'mo' }, String(f.year)), h('div', { class: 't' }, title), h('div', { class: 's' }, sub || '\u00a0'), h('div', { class: 'fine' }, small)), k + 1);
+    }));
+  }
 
   function head(kicker, title, sub) {
     return h('div', { class: 'head' },

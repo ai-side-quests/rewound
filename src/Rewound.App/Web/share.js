@@ -46,10 +46,11 @@
     summary(r, sq) {
       const t = r.totals;
       const who = r.profile ? `${r.profile}'s` : 'My';
+      const what = r.kind === 'allTime' ? 'all-time' : r.year;
       return ['hero', [
         h('p', { class: 'kicker' }, 'Rewound'),
-        sq ? h('h1', null, `${who} ${r.year} Rewind`) : h('h1', null, `${who} ${r.year}`, h('br'), 'Rewind'),
-        h('div', null, h('span', { class: 'badge' }, soFar(r) ? `So far, as of ${date(r.period.to)}` : 'Year in review')),
+        sq ? h('h1', null, `${who} ${what} Rewind`) : h('h1', null, `${who} ${what}`, h('br'), 'Rewind'),
+        h('div', null, h('span', { class: 'badge' }, r.kind === 'allTime' ? `Up to ${date(r.upTo)}` : soFar(r) ? `So far, as of ${date(r.period.to)}` : 'Year in review')),
         h('div', { class: 'figs' },
           fig(N(t.minutes), 'minutes'), fig(N(t.plays), t.plays === 1 ? 'play' : 'plays'),
           fig(N(t.songs), t.songs === 1 ? 'song' : 'songs'), fig(N(t.artists), t.artists === 1 ? 'artist' : 'artists')),
@@ -63,7 +64,7 @@
     songs(r, sq) {
       if (!r.topSongs.length) return null;
       return ['pink', [
-        h('p', { class: 'kicker' }, `Top songs · ${r.year}`),
+        h('p', { class: 'kicker' }, `Top songs · ${when(r)}`),
         h('h2', null, 'My top songs'),
         from(r) && h('p', { class: 'sub' }, from(r)),
         rows(r.topSongs.slice(0, sq ? 5 : 10), i => i.subtitle),
@@ -74,7 +75,7 @@
       if (!r.topArtists.length) return null;
       const [top, ...rest] = r.topArtists.slice(0, sq ? 5 : 10);
       return ['green', [
-        h('p', { class: 'kicker' }, `Top artists · ${r.year}`),
+        h('p', { class: 'kicker' }, `Top artists · ${when(r)}`),
         h('h2', null, 'My top artists'),
         from(r) && h('p', { class: 'sub' }, from(r)),
         h('div', { class: 'rows' },
@@ -90,7 +91,7 @@
       const g = r.topGenres.slice(0, 5);
       const max = Math.max(...g.map(x => x.plays), 1);
       return ['cyan', [
-        h('p', { class: 'kicker' }, `Top genres · ${r.year}`),
+        h('p', { class: 'kicker' }, `Top genres · ${when(r)}`),
         h('h2', null, 'My top genres'),
         from(r) && h('p', { class: 'sub' }, from(r)),
         rows(g, i => i.subtitle, false, i => h('div', { class: 'bar', style: { width: `${Math.max(3, i.plays / max * 100)}%` } }), 'roomy'),
@@ -173,7 +174,10 @@
 
   // ------------------------------------------------------------------ building blocks
 
-  const footNote = d => d.period ? `${d.year}${soFar(d) ? ' so far' : ''}` : String(d.year);
+  // A year's Rewind says the year; the all-time one doesn't have one.
+  const when = r => r.kind === 'allTime' ? 'All time' : String(r.year);
+
+  const footNote = d => d.kind === 'allTime' ? 'All time' : d.period ? `${d.year}${soFar(d) ? ' so far' : ''}` : String(d.year);
 
   const soFar = r => new Date(r.period.to) < new Date(r.year, 11, 31);
 

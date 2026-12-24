@@ -13,6 +13,7 @@ counted, and lets friends compare their years, including friends who use Spotify
 
 - **Rewind your year:** minutes listened, top songs, artists, albums and genres, your year month by month,
   new discoveries, your most "obsessed" songs, and more.
+- **All time:** your top music by every play your iPhone and iTunes remember, and what you found each year.
 - **Rewound playlists:** your Top 50, Most Obsessed, Year by Month and other recaps as real playlists in a
   "Rewound" folder in iTunes, which its sync puts on your phone.
 - **Library health:** finds missing files, songs that only exist in the cloud, and damaged MP3s, and raises

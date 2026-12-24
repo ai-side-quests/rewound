@@ -17,6 +17,8 @@ namespace Rewound.App.Views;
 public partial class RewindView : UserControl
 {
     const string Host = "rewind.rewound.example";
+    /// <summary>Narrower than this, Refresh and Save a copy show only their icons, so the year and All time stay visible.</summary>
+    const double RoomForButtonText = 900;
     static readonly string StartUrl = $"https://{Host}/rewind.html";
 
     RewindViewModel? _vm;
@@ -29,6 +31,7 @@ public partial class RewindView : UserControl
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        SizeChanged += (_, e) => RefreshText.Visibility = SaveText.Visibility = e.NewSize.Width < RoomForButtonText ? Visibility.Collapsed : Visibility.Visible;
         DataContextChanged += (_, _) => Attach(DataContext as RewindViewModel);
     }
 

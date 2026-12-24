@@ -32,6 +32,9 @@ public sealed class ShareRenderer : IDisposable
         new("months", "By month"),
     ];
 
+    /// <summary>The cards for a report: the all-time one has no months.</summary>
+    public static IEnumerable<ShareCardKind> CardsFor(object report) => report is AllTimeReport ? Cards.Where(c => c.Id != "months") : Cards;
+
     public static (int Width, int Height) Size(ShareFormat format) => format == ShareFormat.Story ? (1080, 1920) : (1080, 1080);
 
     Window? _window;

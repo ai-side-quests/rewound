@@ -16,6 +16,7 @@ namespace Rewound.App;
 /// a picture of the window and close; the window opens off screen and never takes the focus), --story &lt;ids|all&gt;
 /// (with --page rewind: one picture per story page, named after the page), --step &lt;name&gt; (a setup step),
 /// --size &lt;W&gt;x&lt;H&gt; (the screenshot window's size), --scroll end (the page scrolled to its end),
+/// --all-time (with --page rewind: the all-time view),
 /// --share &lt;folder&gt; (with --page rewind: every share image, both sizes, saved in the folder),
 /// --share-panel story|square (with --page rewind or friends: the share panel open).
 /// On the Friends page, --share saves the comparison cards the share panel draws.
@@ -109,6 +110,7 @@ public partial class App : Application
             : firstRun ? Page.Setup
             : args.Contains("--updated") ? Page.Changelog
             : settings.Current.StartPage);
+        if (main.CurrentPage is RewindViewModel all && args.Contains("--all-time")) all.IsAllTime = true;
         if (main.CurrentPage is SetupViewModel setup && Enum.TryParse<SetupStep>(Option("--step"), true, out var step) && setup.Steps.Any(s => s.Step == step))
             setup.GoToStep(step);
 
@@ -356,7 +358,7 @@ public partial class App : Application
             Directory.CreateDirectory(share);
             using var renderer = new ShareRenderer();
             foreach (var format in Enum.GetValues<ShareFormat>())
-                foreach (var card in ShareRenderer.Cards)
+                foreach (var card in ShareRenderer.CardsFor(report))
                     if (await renderer.Render(card.Id, format, report) is { } png)
                         await File.WriteAllBytesAsync(Path.Combine(share, $"{card.Id}-{format.ToString().ToLowerInvariant()}.png"), png);
         }

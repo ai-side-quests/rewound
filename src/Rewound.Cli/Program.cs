@@ -40,6 +40,8 @@ public static class Program
                                       Import the MyRewound prototype's data (it is only read)
           wrapped [--year N] [--end <snapshot id>] [--out <file>] [--save]
                                       Build the year's Rewind as JSON
+          alltime [--out <file>]      Build the all-time Rewind as JSON: every play the counters remember,
+                                      what you found each year, and the recorded years side by side
           finalize --year N           Save this year's Rewind as the one next year compares with
           health [--all]              Check the library: missing files, cloud-only purchases, damaged MP3s,
                                       songs the phone can't play, missing details (changes nothing)
@@ -90,6 +92,7 @@ public static class Program
                 "snapshot" => Snapshot(store, args),
                 "migrate" => Migrate(store, args),
                 "wrapped" => Wrapped(store, args),
+                "alltime" => AllTime(store, args),
                 "finalize" => Finalize(store, args),
                 "health" => Health(store, args),
                 "repair-mp3" => RepairMp3(store, args),
@@ -405,6 +408,28 @@ public static class Program
         if (args.Flag("--save")) store.SaveReport(new ReportRow(report.Year, report.GeneratedAt, false, json));
 
         PrintSummary(report);
+        Console.WriteLine();
+        Console.WriteLine($"Saved {outFile}");
+        return 0;
+    }
+
+    static int AllTime(RewoundStore store, Args args)
+    {
+        var r = new AllTimeBuilder(store).Build(new AllTimeOptions { CountSource = CountSourceSetting(store) });
+        string outFile = args.Option("--out") ?? Path.Combine(store.DataFolder, "exports", "Rewind all time.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outFile))!);
+        File.WriteAllText(outFile, JsonSerializer.Serialize(r, WrappedBuilder.Json), new UTF8Encoding(false));
+
+        Console.WriteLine($"All time{(r.Profile is { } p ? $" for {p}" : "")}, up to {r.UpTo.LocalDateTime:MM/dd/yyyy}:");
+        Console.WriteLine($"  {r.Totals.Minutes:N0} minutes ({r.Totals.Hours:N0} hours), {r.Totals.Plays:N0} plays, {r.Totals.Songs:N0} songs, {r.Totals.Artists:N0} artists");
+        PrintList("Top songs", r.TopSongs);
+        PrintList("Top artists", r.TopArtists);
+        foreach (var y in r.Years)
+            Console.WriteLine($"  {y.Year}: {y.Minutes:N0} minutes, {y.Plays:N0} plays{(y.FirstYear ? " (only the songs added that year)" : "")}{(y.SoFar ? " so far" : "")}");
+        if (r.Finds.Count > 0) Console.WriteLine("  Found each year:");
+        foreach (var f in r.Finds)
+            Console.WriteLine($"    {f.Year}: {f.NewSongs:N0} songs, {f.NewArtists:N0} artists{(f.BestSong is { } b ? $"; played most: {b.Title} – {b.Subtitle} ({b.Plays:N0})" : "")}");
+        foreach (var n in r.Notes) Console.WriteLine($"  * {n}");
         Console.WriteLine();
         Console.WriteLine($"Saved {outFile}");
         return 0;

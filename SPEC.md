@@ -169,7 +169,11 @@ Sections (each a full-screen "story" page in the app, also exportable):
 8. **Best new additions** — songs added this year, by plays (exact counts; see first-year mode).
 9. **Most obsessed** — plays per day since the song was added/purchased (`plays / days owned`, minimum 14 days owned and 10 plays). Evens out new songs against old ones; e.g. 140 plays in 5½ months beats 140 plays over ten years. Show top 10 with "x plays a day/week". Only plays of this copy count: a re-bought song that took over the old copy's plays starts over (those plays stay in the all-time lists).
 10. **Discovery timeline** — when each artist first entered the library (earliest `date_added`/`date_purchased` of any of their tracks): artists discovered this year by month, "the month you found <artist>", biggest adding/buying month, and how many new artists/songs per month. Works from day one; doesn't need snapshots.
-11. **All-time** view across every year recorded, including a full discovery timeline across years.
+11. **All-time** view across every year recorded, including a full discovery timeline across years. Built 12/23/2026 (`AllTimeBuilder`, `rewound alltime`): "All time" next to the year on the Rewind page.
+    - Totals and top lists use every play the counters remember, before the first snapshot included. Copies of a song (same artist and title) are one song, and plays copied from one copy to another count once.
+    - Finds by year use the earliest added/purchased date: new songs, new artists, the most-played song and artists found that year. **Mass additions** (a day with 50+ songs by 20+ artists: a moved or imported library) are left out and named; an artist whose first song came in one reads "since YYYY or before".
+    - The recorded years side by side, each counted as its own Rewind, appear from the second year on; a first-year-mode year is marked, since it only has the songs added that year.
+    - Share images: the same cards except By month. It can't be finalized.
 
 Data quality notes (genre missing, estimated months) appear as small footnotes, never as errors.
 

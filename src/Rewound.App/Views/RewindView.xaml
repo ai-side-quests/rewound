@@ -10,60 +10,69 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Title, year and actions. -->
-        <DockPanel Grid.Row="0" Margin="0,0,8,12">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Style="{StaticResource Pill}" Tag="good" Margin="0,0,12,0" VerticalAlignment="Center"
+        <!-- Title, year or all time, and actions; what it covers underneath. -->
+        <StackPanel Grid.Row="0" Margin="0,0,8,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding OpenShareCommand}"
+                            ToolTip="Images of your Rewind for a story or a post">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE72D;" Margin="0,0,8,0"/>
+                            <TextBlock Text="Share"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding RefreshCommand}" AutomationProperties.Name="Refresh"
+                            ToolTip="Count again from your snapshots">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;"/>
+                            <TextBlock x:Name="RefreshText" Text="Refresh" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding SaveCommand}" AutomationProperties.Name="Save a copy"
+                            ToolTip="Save this Rewind as a JSON file in your data folder's exports">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE74E;"/>
+                            <TextBlock x:Name="SaveText" Text="Save a copy" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding FinalizeCommand}"
+                            Visibility="{Binding IsAllTime, Converter={StaticResource NotVisible}}"
+                            ToolTip="Keep this Rewind as the one next year's compares with">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE7C1;" Margin="0,0,8,0"/>
+                            <TextBlock Text="Finalize year"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource PageTitle}" Text="Rewind" Margin="0" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" Margin="16,4,0,0" VerticalAlignment="Center">
+                            <Button Style="{StaticResource IconButton}" Command="{Binding PreviousYearCommand}" ToolTip="The year before"
+                                    Visibility="{Binding HasYears, Converter={StaticResource Visible}}">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE76B;"/>
+                            </Button>
+                            <RadioButton Style="{StaticResource ViewChoice}" GroupName="RewindOf" Content="{Binding Year}" Margin="0"
+                                         IsChecked="{Binding IsOneYear, Mode=TwoWay}" ToolTip="One year's Rewind"/>
+                            <Button Style="{StaticResource IconButton}" Command="{Binding NextYearCommand}" ToolTip="The year after"
+                                    Visibility="{Binding HasYears, Converter={StaticResource Visible}}">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE76C;"/>
+                            </Button>
+                            <RadioButton Style="{StaticResource ViewChoice}" GroupName="RewindOf" Content="All time" Margin="4,0,0,0"
+                                         IsChecked="{Binding IsAllTime, Mode=TwoWay}" ToolTip="Every play your iPhone and iTunes remember, and when you found your music"/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+            <DockPanel Margin="0,4,0,0" LastChildFill="False">
+                <TextBlock Style="{StaticResource Caption}" Text="{Binding Caption}" VerticalAlignment="Center"/>
+                <Border Style="{StaticResource Pill}" Tag="good" Margin="12,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding IsFinalized, Converter={StaticResource Visible}}"
                         ToolTip="Next year's Rewind compares with this one">
                     <TextBlock Text="{Binding FinalizedText}"/>
                 </Border>
-                <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding OpenShareCommand}"
-                        ToolTip="Images of your Rewind for a story or a post">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE72D;" Margin="0,0,8,0"/>
-                        <TextBlock Text="Share"/>
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding RefreshCommand}"
-                        ToolTip="Count again from your snapshots">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" Margin="0,0,8,0"/>
-                        <TextBlock Text="Refresh"/>
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding SaveCommand}"
-                        ToolTip="Save this Rewind as a JSON file in your data folder's exports">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE74E;" Margin="0,0,8,0"/>
-                        <TextBlock Text="Save a copy"/>
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource SecondaryButton}" Command="{Binding FinalizeCommand}"
-                        ToolTip="Keep this Rewind as the one next year's compares with">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7C1;" Margin="0,0,8,0"/>
-                        <TextBlock Text="Finalize year"/>
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-            <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Style="{StaticResource PageTitle}" Text="Rewind" Margin="0" VerticalAlignment="Center"/>
-                    <StackPanel Orientation="Horizontal" Margin="16,4,0,0" VerticalAlignment="Center"
-                                Visibility="{Binding HasYears, Converter={StaticResource Visible}}">
-                        <Button Style="{StaticResource IconButton}" Command="{Binding PreviousYearCommand}" ToolTip="The year before">
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE76B;"/>
-                        </Button>
-                        <TextBlock Text="{Binding Year}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0"/>
-                        <Button Style="{StaticResource IconButton}" Command="{Binding NextYearCommand}" ToolTip="The year after">
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE76C;"/>
-                        </Button>
-                    </StackPanel>
-                </StackPanel>
-                <TextBlock Style="{StaticResource Caption}" Text="{Binding Caption}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
-            </StackPanel>
-        </DockPanel>
+            </DockPanel>
+        </StackPanel>
 
         <Border Grid.Row="1" Style="{StaticResource Banner}" Tag="{Binding BannerTone}" Margin="0,0,8,12"
                 Visibility="{Binding HasBanner, Converter={StaticResource Visible}}">
