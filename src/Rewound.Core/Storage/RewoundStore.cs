@@ -10,7 +10,7 @@ namespace Rewound.Core.Storage;
 public sealed class RewoundStore : IDisposable
 {
     public const string FileName = "rewound.db";
-    const int SchemaVersion = 4;
+    const int SchemaVersion = 5;
 
     readonly SqliteConnection _conn;
     SqliteTransaction? _tx;
@@ -55,6 +55,7 @@ public sealed class RewoundStore : IDisposable
         if (version < 2) RenameLegacyLabels();
         if (version < 3) CreateRewoundPlaylistTable();
         if (version < 4) CreateFriendTable();
+        if (version < 5) AddPhoneLinked();
         Exec($"PRAGMA user_version = {SchemaVersion}");
         tx.Commit();
         _tx = null;
@@ -112,6 +113,14 @@ public sealed class RewoundStore : IDisposable
                 id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE, year INTEGER NOT NULL, source TEXT NOT NULL,
                 added_at TEXT NOT NULL, share_json TEXT NOT NULL, UNIQUE(name, year));
             """);
+
+    // Version 5: whether each phone song was linked to its iTunes one, to tell the songs a sync takes out of a playlist
+    // from the ones the user took out (SPEC §9). Earlier snapshots don't say.
+    void AddPhoneLinked()
+    {
+        if (Scalar<long>("SELECT COUNT(*) FROM pragma_table_info('observation') WHERE name = 'phone_linked'") == 0)
+            Exec("ALTER TABLE observation ADD COLUMN phone_linked INTEGER");
+    }
 
     // The prototype was first called MyWrapped, then MyRewound. Version 2 renames the labels an import saved under
     // the old name. (The "migrated_from" setting is a real folder path, so it stays as it is.)
@@ -240,16 +249,17 @@ public sealed class RewoundStore : IDisposable
     public void InsertObservations(IEnumerable<ObservationRow> rows)
     {
         using var cmd = Command("""
-            INSERT INTO observation(snapshot_id, track_id, phone_plays, phone_skips, itunes_plays, last_played, rating)
-            VALUES ($s, $t, $pp, $ps, $ip, $lp, $r)
+            INSERT INTO observation(snapshot_id, track_id, phone_plays, phone_skips, itunes_plays, last_played, rating, phone_linked)
+            VALUES ($s, $t, $pp, $ps, $ip, $lp, $r, $pl)
             """);
-        var p = new[] { "$s", "$t", "$pp", "$ps", "$ip", "$lp", "$r" }.Select(n => cmd.Parameters.Add(new SqliteParameter(n, null))).ToArray();
+        var p = new[] { "$s", "$t", "$pp", "$ps", "$ip", "$lp", "$r", "$pl" }.Select(n => cmd.Parameters.Add(new SqliteParameter(n, null))).ToArray();
         foreach (var o in rows)
         {
             p[0].Value = o.SnapshotId; p[1].Value = o.TrackId;
             p[2].Value = (object?)o.PhonePlays ?? DBNull.Value; p[3].Value = (object?)o.PhoneSkips ?? DBNull.Value;
             p[4].Value = (object?)o.ITunesPlays ?? DBNull.Value; p[5].Value = (object?)AppleTime.ToDb(o.LastPlayed) ?? DBNull.Value;
             p[6].Value = (object?)o.Rating ?? DBNull.Value;
+            p[7].Value = o.PhoneLinked is { } linked ? (linked ? 1 : 0) : DBNull.Value;
             cmd.ExecuteNonQuery();
         }
     }
@@ -261,11 +271,12 @@ public sealed class RewoundStore : IDisposable
         .ToDictionary(x => x.Id, x => (x.Songs, x.Played));
 
     public List<ObservationRow> Observations(long? snapshotId = null) => Query(
-        "SELECT snapshot_id, track_id, phone_plays, phone_skips, itunes_plays, last_played, rating FROM observation"
+        "SELECT snapshot_id, track_id, phone_plays, phone_skips, itunes_plays, last_played, rating, phone_linked FROM observation"
         + (snapshotId is null ? "" : " WHERE snapshot_id = $s"),
         r => new ObservationRow(r.GetInt64(0), r.GetInt64(1),
             r.IsDBNull(2) ? null : r.GetInt32(2), r.IsDBNull(3) ? null : r.GetInt32(3), r.IsDBNull(4) ? null : r.GetInt32(4),
-            AppleTime.FromDb(r.GetValue(5)), r.IsDBNull(6) ? null : r.GetInt32(6)),
+            AppleTime.FromDb(r.GetValue(5)), r.IsDBNull(6) ? null : r.GetInt32(6),
+            r.IsDBNull(7) ? null : r.GetInt32(7) != 0),
         snapshotId is null ? [] : [("$s", snapshotId)]);
 
     // ------------------------------------------------------------------ resets
@@ -284,6 +295,12 @@ public sealed class RewoundStore : IDisposable
     public void InsertPlaylistSeen(PlaylistSeenRow row) =>
         Exec("INSERT OR REPLACE INTO playlist_seen(snapshot_id, side, name, track_ids_json) VALUES ($s, $side, $n, $j)",
             ("$s", row.SnapshotId), ("$side", row.Side), ("$n", row.Name), ("$j", JsonSerializer.Serialize(row.TrackIds)));
+
+    /// <summary>Every playlist's members in every snapshot.</summary>
+    public List<PlaylistSeenRow> PlaylistHistory() => Query(
+        "SELECT snapshot_id, side, name, track_ids_json FROM playlist_seen",
+        r => new PlaylistSeenRow(r.GetInt64(0), r.GetString(1), r.GetString(2),
+            JsonSerializer.Deserialize<List<long>>(r.GetString(3)) ?? []));
 
     /// <summary>The most recent membership of each playlist name on each side.</summary>
     public List<PlaylistSeenRow> LatestPlaylists() => Query("""

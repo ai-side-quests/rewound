@@ -77,24 +77,41 @@ public sealed partial class PlaylistCard : ObservableObject
     [RelayCommand] void Recreate() => _recreate(_plan.Kind);
 }
 
+/// <summary>A song on the "Songs a sync took out" card.</summary>
+public sealed partial class DroppedLine(DroppedSong dropped, Action<DroppedSong> ignore)
+{
+    public string Name => dropped.Song.Display;
+    public string Detail => $"{dropped.Playlist} · gone since {dropped.GoneBy.TakenAt.LocalDateTime:MM/dd/yyyy}";
+
+    [RelayCommand] void Ignore() => ignore(dropped);
+}
+
 /// <summary>
 /// Rewound playlists (SPEC §7): shows what each playlist would hold from this year's Rewind, and makes or refreshes
-/// them in iTunes: a dry run in iTunes first, then only with your OK. Only Rewound's own playlists are changed.
+/// them in iTunes: a dry run in iTunes first, then only with your OK.
+///
+/// The page also lists songs a sync took out of the user's own playlists (SPEC §9), and puts them back the same way.
+/// That only adds the listed songs; otherwise only Rewound's own playlists are changed.
 /// </summary>
 public sealed partial class PlaylistsViewModel : JobViewModel
 {
     readonly Profile _profile;
-    int _loads;
+    int _loads, _droppedLoads;
+    bool _puttingBack;
 
     public PlaylistsViewModel(Profile profile, Dialogs dialogs) : base(dialogs)
     {
         _profile = profile;
         Finished += (_, _) => _ = Load();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IsRunning)) PutBackCommand.NotifyCanExecuteChanged();
+        };
     }
 
     public override string Title => "Playlists";
     public override string RunText => "Update my playlists";
-    public override string BusyText => "Updating playlists";
+    public override string BusyText => _puttingBack ? "Putting songs back" : "Updating playlists";
 
     public ObservableCollection<PlaylistCard> Cards { get; } = [];
     [ObservableProperty] public partial bool HasPlans { get; set; }
@@ -102,6 +119,10 @@ public sealed partial class PlaylistsViewModel : JobViewModel
     [ObservableProperty] public partial string YearText { get; set; } = "";
     [ObservableProperty] public partial string FromText { get; set; } = "";
     [ObservableProperty] public partial string EmptyText { get; set; } = "Loading…";
+
+    public ObservableCollection<DroppedLine> Dropped { get; } = [];
+    [ObservableProperty] public partial bool HasDropped { get; set; }
+    [ObservableProperty] public partial string DroppedCountText { get; set; } = "";
 
     public override void Shown() { if (!IsRunning) _ = Load(); }
 
@@ -118,6 +139,7 @@ public sealed partial class PlaylistsViewModel : JobViewModel
 
     async Task Load()
     {
+        _ = LoadDropped();
         int load = ++_loads;
         (WrappedReport Report, List<RewoundPlaylistPlan> Plans, bool Frozen)? found = null;
         string problem = "";
@@ -165,10 +187,116 @@ public sealed partial class PlaylistsViewModel : JobViewModel
         catch (Exception e) { AppLog.Error("Couldn't recreate a Rewound playlist.", e); }
     }
 
+    // ------------------------------------------------------------------ songs a sync took out
+
+    List<DroppedSong> FindDropped()
+    {
+        using var store = _profile.Open();
+        return DroppedSongs.Find(store);
+    }
+
+    async Task LoadDropped()
+    {
+        int load = ++_droppedLoads;
+        List<DroppedSong> found = [];
+        try { if (_profile.Exists) found = await Task.Run(FindDropped); }
+        catch (Exception e) { AppLog.Error("Couldn't look for songs a sync dropped.", e); }
+        if (load != _droppedLoads) return;
+        Dropped.Clear();
+        foreach (var d in found) Dropped.Add(new DroppedLine(d, Ignore));
+        HasDropped = found.Count > 0;
+        DroppedCountText = Count(found.Count, "song");
+    }
+
+    /// <summary>The user took it out on purpose: don't list it again.</summary>
+    async void Ignore(DroppedSong song)
+    {
+        if (IsRunning) return;
+        try
+        {
+            await Task.Run(() => Handle([song]));
+            await LoadDropped();
+        }
+        catch (Exception e) { AppLog.Error("Couldn't ignore a song a sync dropped.", e); }
+    }
+
+    void Handle(IEnumerable<DroppedSong> songs)
+    {
+        using var store = _profile.Open();
+        DroppedSongs.Handle(store, songs);
+    }
+
+    /// <summary>Put the listed songs back in their iTunes playlists: a dry run in iTunes, then, if you agree, the real thing.</summary>
+    [RelayCommand(CanExecute = nameof(CanPutBack))]
+    async Task PutBack()
+    {
+        _puttingBack = true;
+        try { await Run(); }
+        finally { _puttingBack = false; }
+    }
+
+    bool CanPutBack() => !IsRunning;
+
+    async Task<string> PutSongsBack(CancellationToken cancel)
+    {
+        SetSteps(2);
+        Step("Checking in iTunes (dry run)");
+        if (!ITunesComReader.IsITunesRunning()) throw new InvalidOperationException("Open iTunes first, then try again.");
+        var songs = await Task.Run(FindDropped, cancel);
+        if (songs.Count == 0) return "There are no songs to put back. Nothing was changed.";
+
+        var dry = await Sta.Run(() => ITunesSongRestorer.Restore(songs, apply: false, cancel: cancel));
+        foreach (var r in dry) LogRestore("Dry run", r);
+        await Task.Run(() => Handle(dry.Where(r => r.IsBack).Select(r => r.Song)));
+        var ready = dry.Where(r => r.Outcome == RestoreOutcome.WouldAdd).Select(r => r.Song).ToList();
+        if (ready.Count == 0)
+        {
+            SummaryText = "Nothing was changed.";
+            return dry.All(r => r.IsBack)
+                ? "iTunes already has these songs in their playlists. Nothing was changed."
+                : "iTunes can't take these songs right now; see the Results. Nothing was changed.";
+        }
+
+        cancel.ThrowIfCancellationRequested();
+        StepProgress(1, 1);
+        Detail("Dry run done. Waiting for your OK.");
+        string them = ready.Count == 1 ? "it" : "them";
+        if (!await Dialogs.Ask($"Put {Count(ready.Count, "song")} back?",
+                $"The dry run checked {(ready.Count == 1 ? "it" : "each one")} in iTunes. Rewound will add {them} to the end of " +
+                $"{DroppedSongs.PlaylistNames(ready)} in iTunes. Nothing is taken out, and nothing else in iTunes is changed.",
+                "Put back", "Not now"))
+        {
+            SummaryText = "Nothing was changed.";
+            return "Dry run only: nothing was changed.";
+        }
+
+        Step("Putting songs back");
+        var applied = await Sta.Run(() => ITunesSongRestorer.Restore(ready, apply: true, progress: StepProgress));
+        await Task.Run(() => Handle(applied.Where(r => r.IsBack).Select(r => r.Song)));
+        foreach (var r in applied) LogRestore("Playlists", r);
+        int added = applied.Count(r => r.Outcome == RestoreOutcome.Added), problems = applied.Count(r => !r.Ok);
+        AppLog.Info($"Put back {added} songs a sync dropped from playlists; {problems} with problems.");
+        SummaryText = "Sync your iPhone in iTunes to get them back on your phone.";
+        return $"Put back {Count(added, "song")}." + (problems > 0 ? " Some didn't go through; see the Results." : " Now sync your iPhone in iTunes.");
+    }
+
+    void LogRestore(string action, RestoreResult r)
+    {
+        string name = $"{r.Song.Playlist}: {r.Song.Song.Display}";
+        switch (r.Outcome)
+        {
+            case RestoreOutcome.WouldAdd: Log(action, $"{name}: would be added.", "Ready"); break;
+            case RestoreOutcome.Added: Log(action, $"{name}: added."); break;
+            case RestoreOutcome.AlreadyThere: Log(action, $"{name}: already there.", "Up to date", "info"); break;
+            default: Log(action, $"{name}: {r.Detail}", "Skipped", "warn"); break;
+        }
+    }
+
     // ------------------------------------------------------------------ updating
 
     protected override async Task<string> Execute(CancellationToken cancel)
     {
+        if (_puttingBack) return await PutSongsBack(cancel);
         SetSteps(2);
         Step("Checking in iTunes (dry run)");
         if (!ITunesComReader.IsITunesRunning()) throw new InvalidOperationException("Open iTunes first, then try again.");

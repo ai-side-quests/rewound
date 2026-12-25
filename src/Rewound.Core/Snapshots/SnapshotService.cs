@@ -89,7 +89,8 @@ public sealed class SnapshotService(RewoundStore store)
                     snapshot.Id, track.Id,
                     phone?.Plays, phone?.Skips, itunes?.Plays,
                     AppleTime.Latest(phone?.LastPlayed, itunes?.LastPlayed),
-                    itunes?.Rating ?? phone?.Rating));
+                    itunes?.Rating ?? phone?.Rating,
+                    phone is null ? null : phone.ITunesPid != null));
             }
             store.InsertObservations(observations);
 

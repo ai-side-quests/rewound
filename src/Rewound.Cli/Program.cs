@@ -54,6 +54,9 @@ public static class Program
                                       (iTunes must be open). Without --apply it's a dry run. Kinds: Top50,
                                       MostObsessed, YearByMonth, NewDiscoveries, Comebacks, ForgottenFavorites,
                                       MostSkipped
+          put-back [--apply]          Songs you added to a playlist on your iPhone that a sync took out again: put
+                                      them back in the iTunes playlist (iTunes must be open). Without --apply
+                                      it's a dry run
           exclude list | add <artist|track|playlist> <value> | remove <kind> <value>
           share-file [--year N] [--name <name>] [--out <file>]
                                       Your year's highlights as a share file (Name 2026.rewound) to send to friends:
@@ -98,6 +101,7 @@ public static class Program
                 "repair-mp3" => RepairMp3(store, args),
                 "push-plays" => PushPlays(store, args),
                 "playlists" => Playlists(store, args),
+                "put-back" => PutBack(store, args),
                 "exclude" => Exclude(store, args),
                 "share-file" => ShareFileCommand(store, args),
                 "friends" => Friends(store, args),
@@ -365,6 +369,41 @@ public static class Program
             Console.WriteLine("Done. Sync your iPhone in iTunes to get them.");
         }
         else Console.WriteLine("Run with --apply to make these changes.");
+        return problems > 0 ? 1 : 0;
+    }
+
+    static int PutBack(RewoundStore store, Args args)
+    {
+        bool apply = args.Flag("--apply");
+        var dropped = DroppedSongs.Find(store);
+        if (dropped.Count == 0) { Console.WriteLine("No songs to put back: no sync took a song you added on your iPhone out of a playlist."); return 0; }
+        Console.WriteLine("Songs a sync took out of your playlists:");
+        foreach (var d in dropped)
+            Console.WriteLine($"  {d.Playlist}: {d.Song.Display} (there {d.LastIn.TakenAt.LocalDateTime:MM/dd/yyyy h:mm tt}, gone by {d.GoneBy.TakenAt.LocalDateTime:MM/dd/yyyy h:mm tt})");
+        if (!ITunesComReader.IsITunesRunning())
+        {
+            Console.WriteLine("iTunes isn't open, so this is from your snapshots only. Open iTunes and run it again to check each song there.");
+            return 0;
+        }
+
+        Console.WriteLine(apply ? "Adding them in iTunes..." : "Dry run: nothing will be changed.");
+        var results = ITunesSongRestorer.Restore(dropped, apply);
+        foreach (var r in results)
+            Console.WriteLine($"  {r.Song.Playlist}: {r.Song.Song.Display}: " + r.Outcome switch
+            {
+                RestoreOutcome.Added => "added",
+                RestoreOutcome.WouldAdd => "would be added",
+                RestoreOutcome.AlreadyThere => "already there",
+                _ => $"skipped. {r.Detail}",
+            });
+        int problems = results.Count(r => !r.Ok);
+        if (apply)
+        {
+            DroppedSongs.Handle(store, results.Where(r => r.IsBack).Select(r => r.Song));
+            AppLog.Info($"Put back {results.Count(r => r.Outcome == RestoreOutcome.Added)} songs a sync dropped from playlists; {problems} with problems.");
+            Console.WriteLine("Done. Sync your iPhone in iTunes to get them there.");
+        }
+        else Console.WriteLine("Run with --apply to add them.");
         return problems > 0 ? 1 : 0;
     }
 

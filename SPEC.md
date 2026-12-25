@@ -100,7 +100,8 @@ SQLite `rewound.db` in the data folder:
   - `date_added` / `date_purchased`: take the **earliest** known value across phone (`item.date_added`, `item_store.date_purchased`) and iTunes (`DateAdded`, purchase date). Phone and iTunes copies of the same purchase can have different dates (NOTES §5).
   - `key` = normalized `artist|title|album` (lowercase, accents stripped, `feat.` removed, punctuation collapsed). Prefer exact IDs when available (see NOTES §3 on `item_state.persistent_id`).
 - `snapshot(id, taken_at, source, device_id, kind, note)` — `source` ∈ phone / itunes / both / import; `kind` ∈ auto / manual / start_of_year / year_end / migration.
-- `observation(snapshot_id, track_id, phone_plays, phone_skips, itunes_plays, last_played, rating)`
+- `observation(snapshot_id, track_id, phone_plays, phone_skips, itunes_plays, last_played, rating, phone_linked)` — `phone_linked` (schema 5): whether the
+  phone's copy had a sync ID; null in older snapshots.
 - `reset_event(id, device_id, detected_at, snapshot_id, reason)`
 - `playlist_seen(snapshot_id, side, name, track_ids_json)` — each side's playlists as a snapshot saw them.
 - `playlist_state(id, name, side, taken_at, track_keys_json)` — unused: it was for a playlist merge that turned out to
@@ -245,7 +246,21 @@ Goal: the user never has to delete or rename playlists by hand, and iTunes' play
   - A three-way merge into iTunes was built and then removed (12/13/2026): with iTunes doing it too, it created
     duplicates. Revisit only if a setup turns up where iTunes drops the phone's changes (e.g. "Selected playlists"
     sync), and check first that iTunes really loses them.
-  - The only playlists Rewound writes are its own (§7).
+  - Rewound writes its own playlists (§7), and adds songs to others only to put back what a sync dropped:
+- **Songs a sync took out** (a card at the top of the Playlists page, only when there are some; CLI `rewound put-back [--apply]`).
+  The one change iTunes loses is a song **bought on the phone** and added to a playlist there before a sync has linked it
+  (NOTES §2, found 12/25/2026).
+  - Found by comparing each phone snapshot with the one before (`DroppedSongs`): the song left a phone playlist, its phone copy
+    wasn't linked then, it's still on the phone, and iTunes never had it in that playlist. A linked song that goes was the user's own change. Rewound's
+    playlists, restored phones and playlists that are gone altogether are left out. For snapshots from before schema 5, the
+    link is read from the saved phone copy if it's still there; without it the song isn't listed.
+  - Not listed once the latest snapshot has it back on either side, after it's put back, or after **Ignore** (setting
+    `playlists.dropped_handled`, per loss, so a later one is listed again).
+  - Putting back (`ITunesSongRestorer`) is a dry run in iTunes, then the user confirms. It only adds, at the end of the one regular
+    playlist with that name. Then "Now sync your iPhone".
+  - A snapshot that shows new losses says so in its Results.
+  - It needs a snapshot between adding the song and the sync. Automatic snapshots are once a day, so a song bought, added and
+    synced after that day's snapshot isn't seen.
 - **Play counts** ("Plays iTunes can't see", a card in Library health, §10): raise iTunes `PlayedCount` to the phone's
   value when lower (never lower it), and set `PlayedDate` if newer. Skip and report tracks iTunes refuses
   (`ITUNES_E_OBJECTLOCKED`, see NOTES §4). A dry run in iTunes first, then the user confirms.

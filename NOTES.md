@@ -28,7 +28,14 @@ Read this before implementing. Each item cost real time to discover.
   the same day, a song added to and another removed from a synced playlist on the phone were both in iTunes after a
   plain sync, with nothing done by Rewound. So with this setup playlists sync both ways by themselves; the
   "(from iPhone)" mess below came from the prototype copying playlists into iTunes that iTunes was bringing in anyway.
-  Rewound's playlist merge was removed for this (SPEC §9); it writes only its own playlists.
+  Rewound's playlist merge was removed for this (SPEC §9); it writes only its own playlists, and puts back what the next point describes.
+- **Except songs bought on the phone: a sync takes those out of the playlist** (found 12/25/2026, iOS 27.3.1, iTunes 12.13.12,
+  from phone copies before and after two syncs). A song bought on the phone has no `item_store.sync_id` until a sync links it
+  to iTunes' own copy. Added to a playlist on the phone before that, it isn't in the iTunes playlist after the sync, and the
+  sync then removes it from the phone's as well. A linked song added in the same edit came across. Linking can take more than
+  one sync (one song stayed unlinked for 8 days). Once linked, added to the playlist in iTunes and synced, all of them stayed on both sides.
+  **The sync that links a song also sets its phone play count to 0**, and iTunes never gets those plays; only
+  snapshots taken before it have them (the counter treats the drop as a restart, so the totals keep them).
 - Phone play counts **are** copied back into iTunes during a sync.
 - **The owner's sync setting is "Entire music library"** (with videos and voice memos), **not** "Selected playlists". Selected playlists would only sync songs that are in a playlist and would remove the rest from the phone. With Entire library, iTunes manages the phone's playlists, and you can't delete them in iTunes' device view. To clean up a stray playlist, delete it on the phone, then sync.
 - **Automatic sync takes two settings**, and iTunes syncs by itself only when both allow it (found 12/10/2026 by switching

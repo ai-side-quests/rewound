@@ -51,7 +51,7 @@ public sealed record RewoundPlaylistWrite(IReadOnlyList<RewoundPlaylistResult> R
 /// gave it. Refreshing takes its songs out and adds the new ones in rank order. Before a song is taken out, Rewound
 /// checks the object belongs to that playlist, so it can only leave the playlist, never the library. No other
 /// playlist is ever changed, and none is deleted. A dry run finds everything the same way, then stops short of
-/// changing anything.
+/// changing anything. (Songs a sync took out of the user's own playlists are put back by <see cref="ITunesSongRestorer"/>.)
 /// </summary>
 public static class ITunesRewoundPlaylistWriter
 {
@@ -355,7 +355,7 @@ public static class ITunesRewoundPlaylistWriter
         finally { Com.Release(items); }
     }
 
-    static object? ByPid(object playlists, string pid)
+    internal static object? ByPid(object playlists, string pid)
     {
         var (high, low) = Com.Split(pid);
         try { return Com.Get(playlists, "ItemByPersistentID", high, low); }
@@ -363,7 +363,7 @@ public static class ITunesRewoundPlaylistWriter
     }
 
     /// <summary>Every playlist (of any kind) with exactly this name.</summary>
-    static List<object> Find(object playlists, string name)
+    internal static List<object> Find(object playlists, string name)
     {
         var found = new List<object>();
         int count = Convert.ToInt32(Com.Need(playlists, "Count"));
@@ -386,12 +386,12 @@ public static class ITunesRewoundPlaylistWriter
     static int SpecialKind(object pl) => Com.TryGet(pl, "SpecialKind") is { } sk ? Convert.ToInt32(sk) : SpecialKindNone;
 
     /// <summary>A playlist filled by hand: not smart, not built in, not a folder.</summary>
-    static bool IsRegular(object pl) =>
+    internal static bool IsRegular(object pl) =>
         Convert.ToInt32(Com.Need(pl, "Kind")) == PlaylistKindUser && SpecialKind(pl) == SpecialKindNone && Com.TryGet(pl, "Smart") is false;
 
     static bool IsFolder(object pl) => Convert.ToInt32(Com.Need(pl, "Kind")) == PlaylistKindUser && SpecialKind(pl) == SpecialKindFolder;
 
-    static List<string> Members(object app, object playlist)
+    internal static List<string> Members(object app, object playlist)
     {
         var ids = new List<string>();
         object items = Com.Need(playlist, "Tracks");
@@ -409,14 +409,14 @@ public static class ITunesRewoundPlaylistWriter
         return ids;
     }
 
-    static object? Track(object library, string pid)
+    internal static object? Track(object library, string pid)
     {
         var (high, low) = Com.Split(pid);
         try { return Com.Get(library, "ItemByPersistentID", high, low); }
         catch (Exception e) when (Com.Unwrap(e) is COMException) { return null; }
     }
 
-    static string Why(COMException c) => c.HResult == Sync.ITunesPlayWriter.ObjectLocked
+    internal static string Why(COMException c) => c.HResult == Sync.ITunesPlayWriter.ObjectLocked
         ? "iTunes won't add this (often a purchase that isn't downloaded). Download it in iTunes, then try again."
         : $"iTunes said no (error 0x{c.HResult:X8}): {c.Message}";
 }

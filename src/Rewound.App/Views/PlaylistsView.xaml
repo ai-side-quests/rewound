@@ -6,7 +6,7 @@
         <StackPanel MaxWidth="1100" Margin="32,28,32,32">
             <TextBlock Style="{StaticResource PageTitle}" Text="Playlists"/>
             <TextBlock Style="{StaticResource PageCaption}"
-                       Text="Turns your Rewind into real playlists in iTunes, which its sync then puts on your iPhone. Rewound only ever changes its own playlists, checks each change in iTunes first, and asks before it makes any."/>
+                       Text="Turns your Rewind into real playlists in iTunes, which its sync then puts on your iPhone. Rewound leaves your own playlists alone, except to put back songs a sync took out. It checks each change in iTunes first, and asks before it makes any."/>
 
             <StackPanel Orientation="Horizontal">
                 <Button Style="{StaticResource PrimaryButton}" MinWidth="170" Command="{Binding RunCommand}">
@@ -20,6 +20,37 @@
             </StackPanel>
 
             <controls:JobPanel/>
+
+            <!-- Songs added to a playlist on the iPhone that iTunes' sync dropped: from the snapshots. -->
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding HasDropped, Converter={StaticResource Visible}}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Pill}" Tag="warn">
+                            <TextBlock Text="{Binding DroppedCountText}"/>
+                        </Border>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Songs a sync took out" Margin="0" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Text="You added these to a playlist on your iPhone, and they were gone after iTunes synced. iTunes does that to songs bought on the iPhone that it hadn't matched to its own copy yet. The songs are still in your library. Rewound can add them to the end of the playlist in iTunes; nothing is taken out. If you removed one yourself, click Ignore."/>
+                    <Button Style="{StaticResource SecondaryButton}" Content="Put these songs back…" Command="{Binding PutBackCommand}"
+                            HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                    <ItemsControl ItemsSource="{Binding Dropped}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource TableRow}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Ignore" Margin="16,0,0,0"
+                                                Command="{Binding IgnoreCommand}" VerticalAlignment="Center"/>
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="{Binding Detail}" Margin="16,0,0,0"
+                                                   VerticalAlignment="Center"/>
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
 
             <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding HasPlans, Converter={StaticResource NotVisible}}">
                 <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="{Binding EmptyText}"/>

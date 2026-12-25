@@ -43,8 +43,10 @@ public sealed record SnapshotRow(long Id, DateTimeOffset TakenAt, string Source,
     public bool HasITunes => Source is SnapshotSources.ITunes or SnapshotSources.Both;
 }
 
+/// <param name="PhoneLinked">Whether the phone's copy was linked to the iTunes one (it had a sync ID). Null: not on the phone, or recorded before schema 5.</param>
 public sealed record ObservationRow(
-    long SnapshotId, long TrackId, int? PhonePlays, int? PhoneSkips, int? ITunesPlays, DateTimeOffset? LastPlayed, int? Rating);
+    long SnapshotId, long TrackId, int? PhonePlays, int? PhoneSkips, int? ITunesPlays, DateTimeOffset? LastPlayed, int? Rating,
+    bool? PhoneLinked = null);
 
 public sealed record ResetEventRow(long Id, long? DeviceId, DateTimeOffset DetectedAt, long? SnapshotId, string Reason);
 

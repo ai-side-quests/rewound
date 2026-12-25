@@ -126,8 +126,23 @@ public sealed class SnapshotRunner(RewoundStore store)
             say.Info($"Matched phone↔iTunes: {result.PairedById:N0} by ID, {result.PairedByName:N0} by name; " +
                      $"{result.PhoneOnly:N0} only on the phone, {result.ITunesOnly:N0} only in iTunes.");
         foreach (var w in result.Warnings) say.Warn(w);
+        if (phone != null) SayDropped(result.Snapshot, say);
         AppLog.Info($"Snapshot #{result.Snapshot.Id} ({result.Snapshot.Source}): {result.Tracks} songs, {result.NewTracks} new.");
         return new SnapshotRun(result, null, phone, itunes, device);
+    }
+
+    /// <summary>Says so when this is the snapshot that shows a sync took songs out of a playlist. It never fails the snapshot, which is saved.</summary>
+    void SayDropped(SnapshotRow snapshot, ISnapshotReporter say)
+    {
+        try
+        {
+            var dropped = Playlists.DroppedSongs.Find(store).Where(d => d.GoneBy.Id == snapshot.Id).ToList();
+            if (dropped.Count == 0) return;
+            say.Warn($"The last sync took {(dropped.Count == 1 ? "a song" : $"{dropped.Count} songs")} you added on your iPhone out of " +
+                     $"{Playlists.DroppedSongs.PlaylistNames(dropped)}. The Playlists page can put {(dropped.Count == 1 ? "it" : "them")} back.");
+            AppLog.Info($"Snapshot #{snapshot.Id}: a sync dropped {dropped.Count} songs from playlists.");
+        }
+        catch (Exception e) { AppLog.Error("Couldn't look for songs a sync dropped.", e); }
     }
 
     static LibraryRead? ReadITunes(string from, ISnapshotReporter say)

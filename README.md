@@ -19,7 +19,8 @@ counted, and lets friends compare their years, including friends who use Spotify
 - **Library health:** finds missing files, songs that only exist in the cloud, and damaged MP3s, and raises
   iTunes play counts for songs whose iPhone plays iTunes can't see.
 - **Playlists you make on your iPhone** already come back to iTunes when it syncs, so Rewound leaves those to
-  iTunes.
+  iTunes. The exception is songs you bought on the iPhone: a sync can drop them from a playlist, so Rewound spots
+  that and offers to put them back.
 - **Compare with friends:** share a small highlights file, or import a friend's Spotify data download.
 
 ## Requirements

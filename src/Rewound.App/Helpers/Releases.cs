@@ -7,6 +7,12 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.12.0", new DateOnly(2026, 12, 25), "Songs a sync took out",
+        [
+            "If you buy a song on your iPhone and add it to a playlist there, iTunes' next sync can take it out of the playlist again, because it hasn't matched the song to its own copy yet. Rewound now notices: the Playlists page lists those songs, and the snapshot that finds them says so.",
+            "Put these songs back checks each one in iTunes first (a dry run), asks, then adds them to the end of the playlist in iTunes. Sync once more to get them on your iPhone. It only adds songs; nothing is taken out. If you removed one yourself, click Ignore.",
+            "It works from your snapshots, so take one after adding the song and before syncing, and another after the sync. The first one also saves the song's plays: that sync sets them back to 0 on your iPhone.",
+        ]),
         new("0.11.1", new DateOnly(2026, 12, 24), "Exact minutes",
         [
             "Fixed: minutes were about 0.2% low, and could go down a little between snapshots without any plays going missing. While iTunes is open it gives song lengths in whole seconds, rounded down; Rewound now uses the exact lengths from your iPhone. Your minutes correct themselves at your next snapshot.",
