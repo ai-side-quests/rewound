@@ -18,6 +18,8 @@ pulls/
 StreamingHistory*.json
 Streaming_History*.json
 my_spotify_data*/
+*Spotify Account Data*/
+*Spotify Extended Streaming History*/
 *.zip
 logs/
 

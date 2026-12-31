@@ -17,6 +17,9 @@ public sealed class WrappedReport
 
     public required Totals Totals { get; init; }
 
+    /// <summary>What streaming services add to the totals, top lists and calendar. Empty without any, and in reports saved before 0.13.0.</summary>
+    public List<StreamedPart> Streaming { get; init; } = [];
+
     /// <summary>Top 50. In first-year mode, from songs added this year (exact counts) when there are enough of them.</summary>
     public List<RankedItem> TopSongs { get; init; } = [];
     public List<RankedItem> TopArtists { get; init; } = [];
@@ -54,6 +57,16 @@ public sealed class WrappedReport
 
     /// <summary>Small data-quality footnotes, never errors (SPEC §7).</summary>
     public List<string> Notes { get; init; } = [];
+}
+
+/// <summary>
+/// What a streaming service adds to the totals and top lists (SPEC §6). <see cref="UpTo"/>: the last stream in the
+/// download, so plays after it are missing until a newer one is added.
+/// </summary>
+public sealed record StreamedPart(string Service, double Minutes, int Plays, DateTimeOffset UpTo)
+{
+    /// <summary>Plays of holiday songs left out of the numbers above, when the user leaves them out.</summary>
+    public int HolidayPlays { get; init; }
 }
 
 public sealed record Period(

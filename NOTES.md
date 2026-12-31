@@ -221,6 +221,19 @@ Read this before implementing. Each item cost real time to discover.
   Wrapped `Wrapped2026.json` and similar. Rewound looks for any `topGenres` array in a Wrapped file rather than
   relying on its exact shape, which changes from year to year.
 - Extended history entries for podcasts and audiobooks have a null `master_metadata_track_name`; skip them.
+- The account data folder also holds identity, address, payment and message files. Rewound opens only the history files (and,
+  for a friend, `Wrapped*.json`). Keep downloads out of the repo folder; `.gitignore` covers them in case.
+- The page is <https://www.spotify.com/account/privacy/> (Spotify adds the visitor's country itself). It offers three
+  packages, checked 12/26/2026: **Account data** (about 5 days; streaming history for the past year only), **Extended
+  streaming history** (up to 30 days; the account's whole life) and Technical log information (not needed). Spotify emails
+  to confirm the request, and again when the zip is ready. A download stops at the day it was made, so a full year needs
+  one requested after New Year's.
+- Account data's `endTime` is UTC (checked on a real download, 12/29/2026: the quiet hours come out at night) and has no
+  seconds. The same stream in the extended history is up to a minute later.
+- **Pandora** has nothing like it (looked 12/26/2026): no export page, only a privacy request
+  (<https://www.pandora.com/privacy/redirect/privacychoices> or privacy@pandora.com; SiriusXM's own form doesn't cover
+  Pandora). Its policy doesn't say whether the answer has songs with dates, and a reply in its community forum, seen only
+  in a search summary, says it doesn't keep a list of what was played.
 
 ## 9. Reading the iPhone from C# (12/2026)
 

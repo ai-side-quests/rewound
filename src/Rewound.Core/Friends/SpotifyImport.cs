@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Rewound.Core.Streaming;
 using Rewound.Core.Text;
 
 namespace Rewound.Core.Friends;
@@ -15,12 +16,10 @@ namespace Rewound.Core.Friends;
 /// </summary>
 public static partial class SpotifyImport
 {
-    public const int MinPlayMs = 30_000;
+    public const int MinPlayMs = StreamedPlay.MinMs;
     const long MaxFileBytes = 256L * 1024 * 1024;
 
     public sealed record Result(ShareFile File, int Streams, string Kind, IReadOnlyList<int> Years);
-
-    record Stream(DateTimeOffset At, string Track, string Artist, string? Album, long Ms);
 
     /// <summary>Is <paramref name="path"/> a Spotify data download (a zip or a folder with streaming history in it)?</summary>
     public static bool Looks(string path)
@@ -40,14 +39,7 @@ public static partial class SpotifyImport
         tz ??= TimeZoneInfo.Local;
         using var source = Source.Open(path);
         var files = source.Entries;
-        var extended = files.Where(f => Extended().IsMatch(f.Name)).ToList();
-        var account = files.Where(f => Account().IsMatch(f.Name)).ToList();
-        if (extended.Count == 0 && account.Count == 0)
-            throw new InvalidDataException("There's no listening history in there. Look for a zip from Spotify's \"Download your data\" with StreamingHistory files in it.");
-
-        var streams = new List<Stream>();
-        if (extended.Count > 0) foreach (var f in extended) streams.AddRange(ReadExtended(f));
-        else foreach (var f in account) streams.AddRange(ReadAccount(f));
+        var (streams, isExtended) = History(files);
 
         var local = streams.Select(s => s with { At = TimeZoneInfo.ConvertTime(s.At, tz) }).ToList();
         var years = local.Where(s => s.Ms >= MinPlayMs).Select(s => s.At.Year).Distinct().Order().ToList();
@@ -59,16 +51,41 @@ public static partial class SpotifyImport
 
         var genres = WrappedGenres(files, y);
         var file = Build(inYear, ShareFile.CleanName(name), y, genres, appVersion);
-        return new Result(file, inYear.Count, extended.Count > 0 ? "extended streaming history" : "account data", years);
+        return new Result(file, inYear.Count, isExtended ? "extended streaming history" : "account data", years);
     }
 
-    static ShareFile Build(List<Stream> s, string name, int year, List<string> genres, string appVersion)
+    /// <summary>
+    /// Every music stream in the download, oldest first, and whether it's the extended history (exact times and
+    /// albums, over the account's whole life) rather than account data (the past year, to the minute).
+    /// </summary>
+    public static (IReadOnlyList<StreamedPlay> Plays, bool Extended) ReadHistory(string path)
+    {
+        using var source = Source.Open(path);
+        var (streams, extended) = History(source.Entries);
+        // Extended downloads can hold the same stream twice, in files whose years overlap.
+        IEnumerable<StreamedPlay> plays = extended ? streams.Distinct() : streams;
+        return ([.. plays.OrderBy(s => s.At)], extended);
+    }
+
+    static (List<StreamedPlay> Streams, bool Extended) History(List<Entry> files)
+    {
+        var extended = files.Where(f => Extended().IsMatch(f.Name)).ToList();
+        var account = files.Where(f => Account().IsMatch(f.Name)).ToList();
+        if (extended.Count == 0 && account.Count == 0)
+            throw new InvalidDataException("There's no listening history in there. Look for a zip from Spotify's \"Download your data\" with StreamingHistory files in it.");
+        var streams = new List<StreamedPlay>();
+        if (extended.Count > 0) foreach (var f in extended) streams.AddRange(ReadExtended(f));
+        else foreach (var f in account) streams.AddRange(ReadAccount(f));
+        return (streams, extended.Count > 0);
+    }
+
+    static ShareFile Build(List<StreamedPlay> s, string name, int year, List<string> genres, string appVersion)
     {
         var plays = s.Where(x => x.Ms >= MinPlayMs).ToList();
-        string SongKey(Stream x) => TrackKey.Loose(x.Artist, x.Track);
+        string SongKey(StreamedPlay x) => TrackKey.Loose(x.Artist, x.Title);
 
         var songs = plays.GroupBy(SongKey)
-            .Select(g => new ShareSong(Common(g.Select(x => x.Track)), Common(g.Select(x => x.Artist)), g.Count(), Minutes(g.Sum(x => x.Ms))))
+            .Select(g => new ShareSong(Common(g.Select(x => x.Title)), Common(g.Select(x => x.Artist)), g.Count(), Minutes(g.Sum(x => x.Ms))))
             .OrderByDescending(x => x.Plays).ThenByDescending(x => x.Minutes).ThenBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
         var artists = plays.GroupBy(x => TrackKey.Normalize(x.Artist))
             .Select(g => new ShareArtist(Common(g.Select(x => x.Artist)), g.Count(), Minutes(g.Sum(x => x.Ms))))
@@ -105,7 +122,7 @@ public static partial class SpotifyImport
 
     // ------------------------------------------------------------------ the two history formats
 
-    static IEnumerable<Stream> ReadAccount(Entry f)
+    static IEnumerable<StreamedPlay> ReadAccount(Entry f)
     {
         using var doc = f.Json();
         if (doc.RootElement.ValueKind != JsonValueKind.Array) yield break;
@@ -115,11 +132,11 @@ public static partial class SpotifyImport
             if (string.IsNullOrWhiteSpace(track) || string.IsNullOrWhiteSpace(artist) || end is null) continue;
             if (!DateTime.TryParseExact(end, ["yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var at)) continue;
-            yield return new Stream(new DateTimeOffset(at, TimeSpan.Zero), track.Trim(), artist.Trim(), null, Long(e, "msPlayed"));
+            yield return new StreamedPlay(new DateTimeOffset(at, TimeSpan.Zero), track.Trim(), artist.Trim(), null, Long(e, "msPlayed"));
         }
     }
 
-    static IEnumerable<Stream> ReadExtended(Entry f)
+    static IEnumerable<StreamedPlay> ReadExtended(Entry f)
     {
         using var doc = f.Json();
         if (doc.RootElement.ValueKind != JsonValueKind.Array) yield break;
@@ -130,7 +147,7 @@ public static partial class SpotifyImport
             if (string.IsNullOrWhiteSpace(track) || string.IsNullOrWhiteSpace(artist)) continue;
             if (!DateTimeOffset.TryParse(Str(e, "ts"), System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.AssumeUniversal, out var at)) continue;
-            yield return new Stream(at, track.Trim(), artist.Trim(), Str(e, "master_metadata_album_album_name")?.Trim(), Long(e, "ms_played"));
+            yield return new StreamedPlay(at, track.Trim(), artist.Trim(), Str(e, "master_metadata_album_album_name")?.Trim(), Long(e, "ms_played"));
         }
     }
 
@@ -147,7 +164,7 @@ public static partial class SpotifyImport
                 Find(doc.RootElement, found, 0);
                 if (found.Count > 0) return [.. found.Distinct(StringComparer.OrdinalIgnoreCase)];
             }
-            catch (Exception e) when (e is JsonException or InvalidDataException) { }
+            catch (InvalidDataException) { }
         }
         return [];
 
@@ -185,7 +202,8 @@ public static partial class SpotifyImport
         {
             if (Length > MaxFileBytes) throw new InvalidDataException($"{Name} is too big to read.");
             using var s = Open();
-            return JsonDocument.Parse(s, new JsonDocumentOptions { MaxDepth = 32 });
+            try { return JsonDocument.Parse(s, new JsonDocumentOptions { MaxDepth = 32 }); }
+            catch (JsonException e) { throw new InvalidDataException($"{Name} in that download can't be read. Is it the whole download from Spotify?", e); }
         }
     }
 

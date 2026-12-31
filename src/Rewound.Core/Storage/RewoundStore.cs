@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Rewound.Core.Streaming;
 using Rewound.Core.Text;
 
 namespace Rewound.Core.Storage;
@@ -10,7 +11,7 @@ namespace Rewound.Core.Storage;
 public sealed class RewoundStore : IDisposable
 {
     public const string FileName = "rewound.db";
-    const int SchemaVersion = 5;
+    const int SchemaVersion = 6;
 
     readonly SqliteConnection _conn;
     SqliteTransaction? _tx;
@@ -56,6 +57,7 @@ public sealed class RewoundStore : IDisposable
         if (version < 3) CreateRewoundPlaylistTable();
         if (version < 4) CreateFriendTable();
         if (version < 5) AddPhoneLinked();
+        if (version < 6) CreateStreamedPlayTable();
         Exec($"PRAGMA user_version = {SchemaVersion}");
         tx.Commit();
         _tx = null;
@@ -121,6 +123,14 @@ public sealed class RewoundStore : IDisposable
         if (Scalar<long>("SELECT COUNT(*) FROM pragma_table_info('observation') WHERE name = 'phone_linked'") == 0)
             Exec("ALTER TABLE observation ADD COLUMN phone_linked INTEGER");
     }
+
+    // Version 6: the user's own plays on streaming services (SPEC §6), one row per stream. "detailed": from a full history.
+    void CreateStreamedPlayTable() => Exec("""
+            CREATE TABLE IF NOT EXISTS streamed_play(
+                id INTEGER PRIMARY KEY, service TEXT NOT NULL, at TEXT NOT NULL, title TEXT NOT NULL, artist TEXT NOT NULL,
+                album TEXT, ms INTEGER NOT NULL, detailed INTEGER NOT NULL);
+            CREATE INDEX IF NOT EXISTS streamed_play_at ON streamed_play(at);
+            """);
 
     // The prototype was first called MyWrapped, then MyRewound. Version 2 renames the labels an import saved under
     // the old name. (The "migrated_from" setting is a real folder path, so it stays as it is.)
@@ -289,6 +299,48 @@ public sealed class RewoundStore : IDisposable
         Query("SELECT id, device_id, detected_at, snapshot_id, reason FROM reset_event ORDER BY detected_at", r => new ResetEventRow(
             r.GetInt64(0), r.IsDBNull(1) ? null : r.GetInt64(1), AppleTime.FromDb(r.GetValue(2))!.Value,
             r.IsDBNull(3) ? null : r.GetInt64(3), r.GetString(4)));
+
+    // ------------------------------------------------------------------ streamed plays
+
+    public void InsertStreamedPlays(string service, IEnumerable<StreamedPlay> plays, bool detailed)
+    {
+        using var cmd = Command("INSERT INTO streamed_play(service, at, title, artist, album, ms, detailed) VALUES ($s, $a, $t, $r, $l, $m, $d)");
+        var p = new[] { "$s", "$a", "$t", "$r", "$l", "$m", "$d" }.Select(n => cmd.Parameters.Add(new SqliteParameter(n, null))).ToArray();
+        p[0].Value = service;
+        p[6].Value = detailed ? 1 : 0;
+        foreach (var x in plays)
+        {
+            p[1].Value = AppleTime.ToDb(x.At); p[2].Value = x.Title; p[3].Value = x.Artist;
+            p[4].Value = (object?)x.Album ?? DBNull.Value; p[5].Value = x.Ms;
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>Forgets a service's plays in a stretch of time (both ends included), or only the ones that aren't detailed.</summary>
+    public void DeleteStreamedPlays(string service, DateTimeOffset from, DateTimeOffset to, bool onlyUndetailed) => Exec(
+        "DELETE FROM streamed_play WHERE service = $s AND at >= $f AND at <= $t" + (onlyUndetailed ? " AND detailed = 0" : ""),
+        ("$s", service), ("$f", AppleTime.ToDb(from)), ("$t", AppleTime.ToDb(to)));
+
+    public void DeleteStreamedPlays(string service) => Exec("DELETE FROM streamed_play WHERE service = $s", ("$s", service));
+
+    /// <summary>Every stream from <paramref name="from"/> up to, not including, <paramref name="to"/> (null: no limit), oldest first.</summary>
+    public List<(string Service, StreamedPlay Play)> StreamedPlays(DateTimeOffset? from, DateTimeOffset? to) => Query(
+        "SELECT service, at, title, artist, album, ms FROM streamed_play WHERE at >= $f AND at < $t ORDER BY at, id",
+        r => (r.GetString(0), new StreamedPlay(AppleTime.FromDb(r.GetValue(1))!.Value, r.GetString(2), r.GetString(3),
+            r.IsDBNull(4) ? null : r.GetString(4), r.GetInt64(5))),
+        ("$f", from is { } f ? AppleTime.ToDb(f) : ""), ("$t", to is { } t ? AppleTime.ToDb(t) : "9999"));
+
+    public List<StreamedServiceRow> StreamedServices() => Query(
+        "SELECT service, SUM(ms >= $min), SUM(ms), MIN(at), MAX(at), MIN(detailed) FROM streamed_play GROUP BY service ORDER BY service",
+        r => new StreamedServiceRow(r.GetString(0), r.GetInt32(1), r.GetInt64(2), AppleTime.FromDb(r.GetValue(3))!.Value,
+            AppleTime.FromDb(r.GetValue(4))!.Value, r.GetInt32(5) != 0),
+        ("$min", StreamedPlay.MinMs));
+
+    /// <summary>The stretch of time a service's detailed history covers, if there is one.</summary>
+    public (DateTimeOffset From, DateTimeOffset To)? DetailedStreams(string service) => Query(
+        "SELECT MIN(at), MAX(at) FROM streamed_play WHERE service = $s AND detailed = 1",
+        r => r.IsDBNull(0) ? ((DateTimeOffset, DateTimeOffset)?)null : (AppleTime.FromDb(r.GetValue(0))!.Value, AppleTime.FromDb(r.GetValue(1))!.Value),
+        ("$s", service))[0];
 
     // ------------------------------------------------------------------ playlists seen
 

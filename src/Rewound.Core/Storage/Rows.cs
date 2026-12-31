@@ -61,6 +61,11 @@ public sealed record ExclusionRow(string Kind, string Value);
 /// <summary>A friend's year to compare with: their share file (or Spotify import) as JSON.</summary>
 public sealed record FriendRow(long Id, string Name, int Year, string Source, DateTimeOffset AddedAt, string ShareJson);
 
+/// <summary>All of a streamed song's plays, as one spelling of it: how many counted (30 seconds or more), and the time listened.</summary>
+
+/// <summary>What's kept from a streaming service. <see cref="Detailed"/>: it all came from a full history, not a year's summary.</summary>
+public sealed record StreamedServiceRow(string Service, int Plays, long Ms, DateTimeOffset First, DateTimeOffset Last, bool Detailed);
+
 /// <summary>A playlist's members (track IDs) as seen in one snapshot, for playlist exclusions.</summary>
 public sealed record PlaylistSeenRow(long SnapshotId, string Side, string Name, IReadOnlyList<long> TrackIds);
 

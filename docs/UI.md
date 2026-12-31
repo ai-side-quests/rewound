@@ -186,6 +186,11 @@ an error banner has a Dismiss link.
   after a short pause, up to 8, each with a "Leave out" link; Rewound's own playlists and anything already left out
   aren't offered), then "Left out now": a kind pill, the name, how many songs it covers and a "Bring back" link.
   The Rewind page builds again when the list changes.
+- **Music you stream** (SPEC §6): three short steps, then **Get your Spotify data** (opens Spotify's page in the browser),
+  **Add your Spotify data…** (one or more zips) or "or a folder of it". A banner says what was added, or that nothing in it was
+  new, and which finalized years to finalize again. With data: a row with a Spotify pill, plays, minutes, dates and a
+  "Remove" link (confirm dialog), the "Count it in my Rewind" switch, and the "Leave out holiday songs" switch with how many were found and a "See which ones"
+  link that lists them. The Rewind page builds again when any of it changes.
 - **Updates** (SPEC §3): when a newer version is out, an info banner "Rewound x.y.z is available" (you have, released
   date, size) with a "What's new" link (the GitHub release) and **Install update** (confirm dialog, then a progress
   bar with Cancel while it downloads, then Rewound closes and the installer runs). Then the "Check for updates

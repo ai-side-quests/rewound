@@ -53,6 +53,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             new(CountSource.ITunesOnly, "iTunes only", SetCountSource) { Hint = "For when the phone isn't part of your listening." },
         ];
         Exclusions = new ExclusionsEditor(profile);
+        Streaming = new StreamingEditor(profile, dialogs);
         _nameTyping.Tick += (_, _) => { _nameTyping.Stop(); SaveName(); };
         _themes.Changed += (_, _) => SyncThemes();
     }
@@ -67,6 +68,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     public IReadOnlyList<Choice<CountSource>> CountSources { get; }
     public ObservableCollection<PhoneItem> Phones { get; } = [];
     public ExclusionsEditor Exclusions { get; }
+    /// <summary>The Music you stream card: the user's Spotify history.</summary>
+    public StreamingEditor Streaming { get; }
     /// <summary>The Updates card: what's available, the download, Check now and the automatic-check switch.</summary>
     public Updater Updates { get; }
 
@@ -107,6 +110,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         TrayMode = _settings.Current.TrayMode;
         UpdateTrayNote();
         _ = Exclusions.Load();
+        _ = Streaming.Load();
         try
         {
             using var store = _profile.Open();

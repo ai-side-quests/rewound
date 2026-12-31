@@ -1,5 +1,6 @@
 using Rewound.Core.Counting;
 using Rewound.Core.Storage;
+using Rewound.Core.Streaming;
 using Rewound.Core.Text;
 
 namespace Rewound.Core.Wrapped;
@@ -37,7 +38,35 @@ public sealed class AllTimeBuilder(RewoundStore store)
         var played = library.Select(t => (track: t, plays: plays.GetValueOrDefault(t.Id))).Where(x => x.plays > 0).ToList();
         // One row per song, with all its copies' plays, shown as the copy played most.
         var songs = played.GroupBy(x => SongKey(x.track))
-            .Select(g => (g.MaxBy(x => x.plays).track, plays: g.Sum(x => x.plays))).ToList();
+            .Select(g => new Listened(g.MaxBy(x => x.plays).track, g.Sum(x => x.plays), g.Sum(x => x.plays * x.track.DurationMs / 60000.0))).ToList();
+        double minutes = songs.Sum(x => x.Minutes);
+
+        // ---- streamed plays: every one there is, for the totals and top lists -------------------------------------
+        var streaming = new List<StreamedPart>();
+        var copies = played.Select(x => Listened.InFull(x.track, x.plays)).ToList();   // for albums: each copy on its own
+        var (streams, holidayPlays) = StreamingHistory.Counted(store);
+        if (streams.Count > 0)
+        {
+            var found = new StreamedSongs(tracks, exclusions, t => plays.GetValueOrDefault(t.Id));
+            var bySong = new Dictionary<long, Listened>();
+            var byService = new Dictionary<string, (double Minutes, int Plays)>();
+            foreach (var (service, s) in streams)
+            {
+                if (found.Track(s.Title, s.Artist, s.Album) is not { } track) continue;
+                int play = s.Counts ? 1 : 0;
+                var song = bySong.GetValueOrDefault(track.Id);
+                bySong[track.Id] = new Listened(track, song.Plays + play, song.Minutes + s.Minutes);
+                var part = byService.GetValueOrDefault(service);
+                byService[service] = (part.Minutes + s.Minutes, part.Plays + play);
+            }
+            minutes += bySong.Values.Sum(x => x.Minutes);
+            copies.AddRange(bySong.Values.Where(x => x.Plays > 0));
+            songs = songs.Concat(bySong.Values).GroupBy(x => x.Track.Id > 0 ? SongKey(x.Track) : x.Track.Key)
+                .Select(g => new Listened(g.First().Track, g.Sum(x => x.Plays), g.Sum(x => x.Minutes))).Where(x => x.Plays > 0).ToList();
+            var upTo = store.StreamedServices().ToDictionary(s => s.Service, s => s.Last);
+            streaming.AddRange(byService.Where(p => p.Value.Plays > 0).OrderBy(p => p.Key, StringComparer.Ordinal).Select(p =>
+                new StreamedPart(p.Key, Math.Round(p.Value.Minutes, 1), p.Value.Plays, upTo[p.Key]) { HolidayPlays = holidayPlays.GetValueOrDefault(p.Key) }));
+        }
 
         // ---- when it was found -----------------------------------------------------------------------------------
         DateOnly Day(TrackRow t) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(t.Owned!.Value, o.TimeZone).DateTime);
@@ -60,14 +89,14 @@ public sealed class AllTimeBuilder(RewoundStore store)
             : $" · found in {day.Year}";
 
         // ---- the lists --------------------------------------------------------------------------------------------
-        var topArtists = WrappedBuilder.Rank(songs.GroupBy(x => ArtistKey(x.track)), g => g.Key, g => artistNames[g.Key],
+        var topArtists = WrappedBuilder.Rank(songs.GroupBy(x => ArtistKey(x.Track)), g => g.Key, g => artistNames.GetValueOrDefault(g.Key) ?? g.First().Track.DisplayArtist,
             g => WrappedBuilder.Plural(g.Count(), "song") + Found(g.Key), null);
-        var topAlbums = WrappedBuilder.Rank(played.Where(x => x.track.Album.Length > 0)
-                .GroupBy(x => $"{TrackKey.Normalize(x.track.Album)}|{TrackKey.Normalize(WrappedBuilder.AlbumArtist(x.track))}"),
-            g => g.Key, g => g.First().track.Album, g => WrappedBuilder.AlbumArtist(g.First().track), null);
-        var topGenres = WrappedBuilder.Rank(songs.Where(x => x.track.Genre.Length > 0).GroupBy(x => x.track.Genre.Trim().ToLowerInvariant()),
-            g => g.Key, g => g.First().track.Genre.Trim(),
-            g => WrappedBuilder.Plural(g.Select(x => ArtistKey(x.track)).Distinct().Count(), "artist"), null, take: 20);
+        var topAlbums = WrappedBuilder.Rank(copies.Where(x => x.Track.Album.Length > 0)
+                .GroupBy(x => $"{TrackKey.Normalize(x.Track.Album)}|{TrackKey.Normalize(WrappedBuilder.AlbumArtist(x.Track))}"),
+            g => g.Key, g => g.First().Track.Album, g => WrappedBuilder.AlbumArtist(g.First().Track), null);
+        var topGenres = WrappedBuilder.Rank(songs.Where(x => x.Track.Genre.Length > 0).GroupBy(x => x.Track.Genre.Trim().ToLowerInvariant()),
+            g => g.Key, g => g.First().Track.Genre.Trim(),
+            g => WrappedBuilder.Plural(g.Select(x => ArtistKey(x.Track)).Distinct().Count(), "artist"), null, take: 20);
 
         // ---- the recorded years, each as its own Rewind counts it -------------------------------------------------
         var years = snapshots.Select(s => TimeZoneInfo.ConvertTime(s.TakenAt, o.TimeZone).Year).Distinct().Order().Select(year =>
@@ -77,7 +106,7 @@ public sealed class AllTimeBuilder(RewoundStore store)
             var upTo = TimeZoneInfo.ConvertTime(end.TakenAt, o.TimeZone);
             return new RecordedYear(year, r.Mode == "firstYear", upTo.Year == year && (upTo.Month, upTo.Day) != (12, 31),
                 r.Totals.Minutes, r.Totals.Plays, r.Totals.Songs, r.Totals.Artists,
-                allTime ? null : r.TopSongs.FirstOrDefault(), allTime ? null : r.TopArtists.FirstOrDefault());
+                allTime ? null : r.TopSongs.FirstOrDefault(), allTime ? null : r.TopArtists.FirstOrDefault()) { Streamed = r.Streaming.Count > 0 };
         }).ToList();
 
         // ---- footnotes ---------------------------------------------------------------------------------------------
@@ -90,14 +119,16 @@ public sealed class AllTimeBuilder(RewoundStore store)
                       "as when a library moves to another computer, so when you found them isn't known and the discovery pages leave them out.");
         int noDate = library.Count - dated.Count;
         if (noDate > 0) notes.Add($"{WrappedBuilder.Plural(noDate, "song")} {(noDate == 1 ? "has" : "have")} no added date, so the discovery pages leave {(noDate == 1 ? "it" : "them")} out.");
-        int noGenre = songs.Count(x => x.track.Genre.Length == 0);
-        if (noGenre > 0) notes.Add($"{noGenre:N0} played {(noGenre == 1 ? "song has" : "songs have")} no genre, so top genres leave {(noGenre == 1 ? "it" : "them")} out.");
+        foreach (var s in streaming)
+            notes.Add($"{s.Service} adds {s.Plays:N0} plays and {s.Minutes:N0} minutes, from your data download (it goes up to {TimeZoneInfo.ConvertTime(s.UpTo, o.TimeZone):MM/dd/yyyy}).{WrappedBuilder.HolidaysOut(s)} " +
+                      "When you found your music is about your library only.");
+        int noGenre = songs.Count(x => x.Track.Genre.Length == 0);
+        if (noGenre > 0) notes.Add($"{noGenre:N0} played {(noGenre == 1 ? "song has" : "songs have")} no genre, so top genres leave {(noGenre == 1 ? "it" : "them")} out.{WrappedBuilder.StreamedGenres(streaming)}");
         var impossible = counts.Values.Where(c => c.ImpossiblePlays > 0 && !exclusions.IsExcluded(c.TrackId)).ToList();
         if (impossible.Count > 0)
             notes.Add($"{WrappedBuilder.Plural(impossible.Sum(c => c.ImpossiblePlays), "play")} of {WrappedBuilder.Plural(impossible.Count, "song")} couldn't have fit in the time they had " +
                       "(usually a damaged file your phone skips through), so they aren't counted.");
 
-        double minutes = played.Sum(x => x.plays * x.track.DurationMs / 60000.0);
         return new AllTimeReport
         {
             Profile = ProfileSettings.Name(store),
@@ -107,9 +138,9 @@ public sealed class AllTimeBuilder(RewoundStore store)
             Totals = new Totals
             {
                 Minutes = Math.Round(minutes, 1),
-                Plays = (int)Math.Round(played.Sum(x => x.plays)),
+                Plays = (int)Math.Round(songs.Sum(x => x.Plays)),
                 Songs = songs.Count,
-                Artists = artistPlays.Count,
+                Artists = songs.Select(x => ArtistKey(x.Track)).Distinct().Count(),
             },
             TopSongs = WrappedBuilder.RankSongs(songs, null),
             TopArtists = topArtists,
@@ -118,6 +149,7 @@ public sealed class AllTimeBuilder(RewoundStore store)
             Years = years,
             Finds = finds,
             MassAdditions = mass,
+            Streaming = streaming,
             LeftOut = exclusions.Names.ToList(),
             LeftOutSongs = exclusions.TrackIds.Count,
             Notes = notes,
@@ -155,7 +187,7 @@ public sealed class AllTimeBuilder(RewoundStore store)
         int first = found.Min(x => x.day.Year), last = Math.Max(thisYear, found.Max(x => x.day.Year));
         return Enumerable.Range(first, last - first + 1).Select(year =>
         {
-            var best = WrappedBuilder.RankSongs(songs[year].Select(x => (x.track, plays.GetValueOrDefault(x.track.Id))), null, take: 1).FirstOrDefault();
+            var best = WrappedBuilder.RankSongs(songs[year].Select(x => Listened.InFull(x.track, plays.GetValueOrDefault(x.track.Id))), null, take: 1).FirstOrDefault();
             var top = artists[year].Where(a => artistPlays.GetValueOrDefault(a) > 0)
                 .OrderByDescending(a => artistPlays[a]).ThenBy(a => artistNames[a]).Take(KeepNewArtists).Select(a => artistNames[a]).ToList();
             return new YearOfFinds(year, songs[year].Count(), artists[year].Count(), top, best);

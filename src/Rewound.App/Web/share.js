@@ -6,8 +6,10 @@
   const host = window.chrome && window.chrome.webview;
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-  const N = x => nf.format(Math.round(x));
-  const count = (n, word) => `${N(n)} ${Math.round(n) === 1 ? word : word + 's'}`;
+  // Whole numbers. An exact half goes to the even one, like the app's own numbers, so Home and these pages never differ by 1.
+  const round = x => { const n = Math.round(x); return n - x === 0.5 && n % 2 !== 0 ? n - 1 : n; };
+  const N = x => nf.format(round(x));
+  const count = (n, word) => `${N(n)} ${round(n) === 1 ? word : word + 's'}`;
   const pad = n => String(n).padStart(2, '0');
   const date = iso => { const d = new Date(iso); return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`; };
 
@@ -57,7 +59,7 @@
         h('div', { class: 'pair' },
           short('Top songs', r.topSongs.slice(0, 5).map(s => s.title)),
           short('Top artists', r.topArtists.slice(0, 5).map(s => s.title))),
-        r.mode === 'firstYear' && h('p', { class: 'fine' }, `Rewound's first year: these count the songs added in ${r.year}.`),
+        r.mode === 'firstYear' && h('p', { class: 'fine' }, `Rewound's first year: these count the songs added in ${r.year}${servicesIn(r) && `, and ${servicesIn(r)}`}.`),
       ]];
     },
 
@@ -181,9 +183,11 @@
 
   const soFar = r => new Date(r.period.to) < new Date(r.year, 11, 31);
 
+  const servicesIn = r => (r.streaming || []).map(s => s.service).join(' and ');
+
   const from = r => ({
     year: '',
-    exact: `From the songs I added in ${r.year}`,
+    exact: `From the songs I added in ${r.year}${servicesIn(r) && `, and ${servicesIn(r)}`}`,
     allTime: 'By all-time plays',
   })[r.topListsFrom] || '';
 

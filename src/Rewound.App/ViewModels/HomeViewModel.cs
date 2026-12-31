@@ -146,9 +146,10 @@ public sealed partial class HomeViewModel(Profile profile, StatusMonitor status,
 
         bool firstYear = r.Mode == "firstYear";
         YearTitle = $"Your {r.Year} so far";
+        string streamed = string.Join(" and ", r.Streaming.Select(s => s.Service));
         YearCaption = firstYear
-            ? $"Rewound started counting this year, so these are the songs you added in {r.Year}. Older favorites are in your Rewind."
-            : $"From {r.Period.From.LocalDateTime:MM/dd/yyyy} to {r.Period.To.LocalDateTime:MM/dd/yyyy}.";
+            ? $"Rewound started counting this year, so these are the songs you added in {r.Year}{(streamed.Length > 0 ? $", plus your {streamed} listening" : "")}. Older favorites are in your Rewind."
+            : $"From {r.Period.From.LocalDateTime:MM/dd/yyyy} to {r.Period.To.LocalDateTime:MM/dd/yyyy}{(streamed.Length > 0 ? $", with your {streamed} listening" : "")}.";
 
         Stats.Add(new Stat($"{r.Totals.Minutes:N0}", "minutes", $"{r.Totals.Hours:N0} hours"));
         Stats.Add(new Stat($"{r.Totals.Plays:N0}", "plays"));

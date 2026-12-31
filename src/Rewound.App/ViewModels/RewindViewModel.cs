@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Rewound.App.Services;
 using Rewound.Core.Diagnostics;
 using Rewound.Core.Storage;
+using Rewound.Core.Streaming;
 using Rewound.Core.Wrapped;
 
 namespace Rewound.App.ViewModels;
@@ -117,8 +118,8 @@ public sealed partial class RewindViewModel : PageViewModel
                 var ys = snapshots.Select(s => s.TakenAt.LocalDateTime.Year).Distinct().Order().ToList();
                 if (!ys.Contains(year)) year = ys[^1];
                 var source = ProfileSettings.CountSource(store);
-                // Exclusions change the stats too, so they're part of what the Rewind was built for.
-                string k = $"{(allTime ? "all" : year)}|{snapshots[^1].Id}|{source}|{string.Join(";", store.Exclusions().Select(e => $"{e.Kind}:{e.Value}"))}";
+                // Exclusions and streamed plays change the stats too, so they're part of what the Rewind was built for.
+                string k = $"{(allTime ? "all" : year)}|{snapshots[^1].Id}|{source}|{string.Join(";", store.Exclusions().Select(e => $"{e.Kind}:{e.Value}"))}|{StreamingHistory.Stamp(store)}";
                 if (!force && k == builtFor) return (ys, shown, k, null);
                 if (allTime) return (ys, new AllTimeBuilder(store).Build(new AllTimeOptions { CountSource = source }), k, null);
                 var r = new WrappedBuilder(store).Build(new WrappedOptions { Year = year, CountSource = source });
@@ -151,9 +152,9 @@ public sealed partial class RewindViewModel : PageViewModel
             {
                 Year = r.Year;
                 bool sofar = r.Period.To < new DateTimeOffset(r.Year, 12, 31, 0, 0, 0, r.Period.To.Offset);
-                Caption = $"Your {r.Year}{(sofar ? " so far" : "")}, from your snapshots up to {r.Period.EndSnapshotAt.LocalDateTime:MM/dd/yyyy}.";
+                Caption = $"Your {r.Year}{(sofar ? " so far" : "")}, from your snapshots up to {r.Period.EndSnapshotAt.LocalDateTime:MM/dd/yyyy}{Streamed(r.Streaming)}.";
             }
-            else Caption = $"Every play your iPhone and iTunes remember, up to {_allTime!.UpTo.LocalDateTime:MM/dd/yyyy}.";
+            else Caption = $"Every play your iPhone and iTunes remember, up to {_allTime!.UpTo.LocalDateTime:MM/dd/yyyy}{Streamed(_allTime.Streaming)}.";
             FinalizedText = finalized is { } f ? $"Finalized {f.LocalDateTime:MM/dd/yyyy}" : "";
             Show(JsonSerializer.Serialize(new { type = "report", page = PageId, report }, Compact));
             if (Share.IsOpen) OpenShare();
@@ -171,6 +172,9 @@ public sealed partial class RewindViewModel : PageViewModel
             if (load == _loads) IsBuilding = false;
         }
     }
+
+    static string Streamed(List<StreamedPart> parts) =>
+        string.Concat(parts.Select(s => $", and your {s.Service} history up to {s.UpTo.LocalDateTime:MM/dd/yyyy}"));
 
     void Show(string message)
     {

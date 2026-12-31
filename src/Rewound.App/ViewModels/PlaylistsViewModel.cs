@@ -133,7 +133,7 @@ public sealed partial class PlaylistsViewModel : JobViewModel
         var snapshots = store.Snapshots();
         if (snapshots.Count == 0) return null;
         int year = snapshots[^1].TakenAt.LocalDateTime.Year;
-        var report = new WrappedBuilder(store).Build(new WrappedOptions { Year = year, CountSource = ProfileSettings.CountSource(store) });
+        var report = new WrappedBuilder(store).Build(new WrappedOptions { Year = year, CountSource = ProfileSettings.CountSource(store), IncludeStreaming = false });
         return (report, RewoundPlaylists.Plan(store, report), store.FinalizedReport(year) != null);
     }
 

@@ -33,13 +33,20 @@ public sealed class AllTimeReport
     /// <summary>Days a whole library arrived at once. Their songs aren't in <see cref="Finds"/>: when they were found isn't known.</summary>
     public List<MassAddition> MassAdditions { get; init; } = [];
 
+    /// <summary>What streaming services add to the totals and top lists.</summary>
+    public List<StreamedPart> Streaming { get; init; } = [];
+
     public List<string> LeftOut { get; init; } = [];
     public int LeftOutSongs { get; init; }
     public List<string> Notes { get; init; } = [];
 }
 
 /// <summary>One recorded year. In first-year mode the numbers cover only the songs added that year, so they aren't a whole year's.</summary>
-public sealed record RecordedYear(int Year, bool FirstYear, bool SoFar, double Minutes, int Plays, int Songs, int Artists, RankedItem? TopSong, RankedItem? TopArtist);
+public sealed record RecordedYear(int Year, bool FirstYear, bool SoFar, double Minutes, int Plays, int Songs, int Artists, RankedItem? TopSong, RankedItem? TopArtist)
+{
+    /// <summary>The year's numbers include streamed plays.</summary>
+    public bool Streamed { get; init; }
+}
 
 /// <summary>The songs and artists that entered the library in a year. <see cref="TopArtists"/>: the new artists played most since.</summary>
 public sealed record YearOfFinds(int Year, int NewSongs, int NewArtists, List<string> TopArtists, RankedItem? BestSong);

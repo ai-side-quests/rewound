@@ -107,6 +107,8 @@ SQLite `rewound.db` in the data folder:
 - `playlist_state(id, name, side, taken_at, track_keys_json)` — unused: it was for a playlist merge that turned out to
   be unnecessary (§9). Kept so existing databases keep their layout.
 - `exclusion(kind, value)` — kind ∈ playlist / artist / track.
+- `streamed_play(id, service, at, title, artist, album, ms, detailed)` — the user's own streams (schema 6; §6, Music you
+  stream). `detailed`: from the extended history (exact times and albums) rather than account data.
 - `setting(key, value)`
 
 Keep raw phone DB pulls for the last 10 snapshots (`pulls/`), for diagnostics.
@@ -154,6 +156,31 @@ If ≥ 60% of tracks with plays drop at once, or the phone's UDID / library ID c
 
 ### Exclusions
 Settings → Exclusions: exclude playlists (all tracks in them), artists, or individual tracks from all stats and share files. Seasonal toggle example: "Exclude my Christmas playlist". In the app it's the "Left out of your stats" card: pick a kind, type a few letters, pick a match; each exclusion has a "Bring back". Rewound's own playlists can't be excluded. Plays are still recorded, so removing an exclusion restores them.
+
+### Music you stream
+The user's own Spotify listening, from Spotify's *Download your data* (the same files as a friend's, §8), counted with the
+library's plays. Built 12/26/2026 (`Rewound.Core/Streaming`, Settings → Music you stream, `rewound streaming`).
+
+- Every music stream is stored with its time, apart from snapshots and observations, so it can be switched off or removed
+  without touching the library's counts. Rewound never signs in to Spotify or fetches anything: a button opens Spotify's page.
+- **No double counting:** a download replaces what's there for the time it covers. Extended history wins over account data
+  in either order; account data (times rounded down to the minute) only fills in before and after it.
+- A stream is a play from 30 seconds on. Minutes are the time listened, for every stream, not plays × song length.
+- **Matching:** by artist and title, then more loosely as friends' songs are (first-listed artist, no "Remastered"). A match
+  adds to the library song; anything else is a song of its own, without a track ID, with the genre the library gives its
+  artist (the download has no genres).
+- Exclusions apply: a left-out song or artist is left out of the streams too.
+- **Holiday songs** can be left out of the streams (a switch, off by default). A left-out Christmas playlist only covers songs in
+  the library, and a download doesn't say what a song is, so `HolidaySongs` goes by the title (and the album, when there is
+  one): clear ones ("christmas", "jingle bells", "halloween") all year, ones that are also ordinary songs ("Joy to the World",
+  "Thriller") only from November 1 to January 6, or in October. The card lists what it found.
+- **Counted with streams:** totals, top songs, artists, albums and genres, months, song of the summer, busiest week, seasons,
+  and the all-time totals and top lists; so also share images and the user's own share file. The minutes page shows the split.
+- **Library only:** Most obsessed, new discoveries, comebacks, most skipped, best new additions, forgotten favorites, the
+  discovery timelines, and Rewound playlists (iTunes can't hold a song that's only streamed).
+- In first-year mode, streams count in full (they have dates), next to the songs added that year.
+- The change in minutes since last year is shown only when both years count the same services.
+- Pandora has no download of its own (NOTES §8), so it isn't supported.
 
 ## 7. The Wrapped ("Rewind")
 
@@ -289,6 +316,7 @@ Scan (on demand, and summarized after each sync):
 - Run in tray at startup (HKCU Run).
 - Count source: Phone + iTunes (max) [default] / Phone only / iTunes only.
 - Exclusions.
+- Music you stream: get, add, switch off or remove the user's Spotify history, and leave out its holiday songs (§6).
 - Updates: check now, auto-check on/off.
 - Export all data (zip of the data folder) / Import data (for moving PCs).
 - Demo mode (synthetic data; never mixes with real data). Skipped 12/23/2026: not needed.
@@ -320,7 +348,8 @@ Scan (on demand, and summarized after each sync):
 
 - Unit tests with synthetic data: port the generators in `reference/test-data/` (fake phone DB incl. WAL; fake iTunes XML) to C# test fixtures. Extend them to cover: `container_item` **and** `container_items`, hidden/folder/system containers, `media_type` mixes (only 8 = songs), negative 64-bit PIDs, resets, new phones, tracks added mid-period, exclusions.
 - Counting engine: table-driven tests for every rule in §6.
-- Spotify importers: fixtures for both JSON formats.
+- Spotify importers: fixtures for both JSON formats. The user's own history: both formats in either order, added twice,
+  matching, exclusions, and what counts only the library.
 - iTunes COM layer behind an interface with a fake for tests; a manual checklist for the real thing (dry-run first).
 - Manual end-to-end checklist on a real PC with a real phone before every release.
 
@@ -334,7 +363,7 @@ Build and ship in this order; each milestone should be usable on its own.
 4. **Library health + play-count push + Rewound playlists** (all with previews). Playlist sync turned out to be iTunes' job (§9).
 5. **Share images, share files, comparison (2–10), Spotify data import.**
 6. **Installer, GitHub Actions release, updater.**
-7. **Nice-to-haves:** Wi-Fi snapshots (0.10.0) and the all-time view (0.11.0), both done. Screenshot OCR import and demo mode were skipped (12/23/2026).
+7. **Nice-to-haves:** Wi-Fi snapshots (0.10.0), the all-time view (0.11.0) and the user's own Spotify history in the Rewind (0.13.0), all done. Screenshot OCR import and demo mode were skipped (12/23/2026).
 
 ## 16. Out of scope
 

@@ -14,6 +14,7 @@ counted, and lets friends compare their years, including friends who use Spotify
 - **Rewind your year:** minutes listened, top songs, artists, albums and genres, your year month by month,
   new discoveries, your most "obsessed" songs, and more.
 - **All time:** your top music by every play your iPhone and iTunes remember, and what you found each year.
+- **Spotify too:** if you also stream, add your own Spotify data download and it counts together with your library.
 - **Rewound playlists:** your Top 50, Most Obsessed, Year by Month and other recaps as real playlists in a
   "Rewound" folder in iTunes, which its sync puts on your phone.
 - **Library health:** finds missing files, songs that only exist in the cloud, and damaged MP3s, and raises
@@ -52,7 +53,8 @@ New versions install over the old one. Uninstall from Settings > Apps > Installe
 Everything stays on your PC. Rewound has no server, account or uploads. It only **reads** from your
 iPhone and never writes to it. Changes to iTunes (play counts, playlists) are always shown to you first.
 A share file you send a friend holds only your highlights (totals, top lists, minutes by month): no
-library, file paths or device details. A friend's Spotify data is read on your PC and only its highlights are kept.
+library, file paths or device details. A friend's Spotify data is read on your PC and only its highlights are kept. Your own Spotify history, if you add it,
+is stored with your other Rewound data on your PC, and Rewound never signs in to Spotify.
 The one thing Rewound asks the internet is whether there's a new version: once at start and once a day, it
 reads this repository's latest release on GitHub, sending nothing about you. Turn it off in Settings > Updates.
 

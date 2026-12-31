@@ -11,11 +11,33 @@
   const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
   const nf1 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-  const N = x => nf.format(Math.round(x));
+  // Whole numbers. An exact half goes to the even one, like the app's own numbers, so Home and these pages never differ by 1.
+  const round = x => { const n = Math.round(x); return n - x === 0.5 && n % 2 !== 0 ? n - 1 : n; };
+  const N = x => nf.format(round(x));
   // [a, b, c] -> [a, ', ', b, ' and ', c], for text or elements.
   const joined = xs => xs.flatMap((x, i) => i === 0 ? [x] : [i === xs.length - 1 ? ' and ' : ', ', x]);
-  const count = (n, word, words) => `${N(n)} ${Math.round(n) === 1 ? word : (words || word + 's')}`;
+  const count = (n, word, words) => `${N(n)} ${round(n) === 1 ? word : (words || word + 's')}`;
   const pad = n => String(n).padStart(2, '0');
+  // The streaming services in a report, as "Spotify" (or '' without any), and where its minutes came from.
+  const servicesIn = r => joined((r.streaming || []).map(s => s.service)).join('');
+  // What's left out, as set in Settings: playlists, artists and songs, and holiday songs that were streamed.
+  const leftOut = r => {
+    const names = r.leftOut || [], holidays = (r.streaming || []).filter(s => s.holidayPlays > 0).map(s => s.service);
+    if (!names.length && !holidays.length) return null;
+    return h('div', { class: 'aside' }, 'Leaving out ',
+      names.length > 0 && [...joined(names.map(n => h('b', null, n))), ` (${count(r.leftOutSongs, 'song')})`],
+      names.length > 0 && holidays.length > 0 && ', and ',
+      holidays.length > 0 && [h('b', null, 'holiday songs'), ` on ${joined(holidays).join('')}`],
+      '. You can change this in Settings.');
+  };
+  const split = r => {
+    const parts = r.streaming || [];
+    if (!parts.length) return null;
+    // Whole minutes, so the parts add up to the total above them.
+    const library = Math.max(0, round(r.totals.minutes) - parts.reduce((n, s) => n + round(s.minutes), 0));
+    return h('div', { class: 'aside' }, h('b', null, `${N(library)} minutes`), ' from your library, ',
+      ...joined(parts.map(s => h('span', null, h('b', null, `${N(s.minutes)} minutes`), ` on ${s.service}`))), '.');
+  };
   const date = iso => { const d = new Date(iso); return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`; };
   const dateOnly = s => { const [y, m, d] = s.split('-'); return `${m}/${d}/${y}`; };
   const dateTime = iso => {
@@ -136,10 +158,11 @@
     const sofar = to < new Date(year, 11, 31);
     const who = r.profile ? `${r.profile}'s` : 'Your';
     const t = r.totals;
+    const streamed = servicesIn(r);
     const byMonth = (r.byMonth || []).filter(m => m.plays > 0 || m.minutes > 0);
     const listFrom = {
-      year: `By plays in ${year}`,
-      exact: `From the songs you added in ${year}, by plays`,
+      year: `By plays in ${year}${streamed && `, ${streamed} included`}`,
+      exact: `From the songs you added in ${year}${streamed && ` and your ${streamed} listening`}, by plays`,
       allTime: `By all-time plays: fewer than 10 songs were added in ${year}`,
     }[r.topListsFrom] || '';
     const compare = [...r.topSongs, ...r.topArtists].some(i => i.previousRank != null || i.isNew)
@@ -150,11 +173,10 @@
       rise(h('p', { class: 'kicker' }, 'Rewound'), 0),
       rise(h('h1', null, `${who} ${year}`, h('br'), 'Rewind'), 1),
       rise(h('p', { class: 'lede' }, first
-        ? `Your plays up to ${date(r.period.to)}. Rewound started counting this year, so this first Rewind counts the songs you added in ${year} exactly and shows your older favorites by all-time plays.`
-        : `Your plays from ${date(r.period.from)} to ${date(r.period.to)}.`), 2),
+        ? `Your plays up to ${date(r.period.to)}. Rewound started counting this year, so this first Rewind counts the songs you added in ${year} exactly and shows your older favorites by all-time plays.${streamed && ` Everything you played on ${streamed} counts too.`}`
+        : `Your plays from ${date(r.period.from)} to ${date(r.period.to)}${streamed && `, with your ${streamed} listening`}.`), 2),
       rise(h('p', null, h('span', { class: 'badge' }, sofar ? `So far, as of ${date(r.period.to)}` : 'Year in review')), 3),
-      (r.leftOut || []).length > 0 && rise(h('div', { class: 'aside' },
-        'Leaving out ', ...joined(r.leftOut.map(n => h('b', null, n))), ` (${count(r.leftOutSongs, 'song')}). You can change this in Settings.`), 3),
+      rise(leftOut(r), 3),
       h('p', { class: 'fine', style: { 'margin-top': 'auto' } }, 'Press the right arrow, or the button on the right, to start.'),
     ]);
 
@@ -165,9 +187,10 @@
         rise(h('p', { class: 'kicker' }, 'Minutes listened'), 0),
         rise(h('div', { class: 'huge' }, N(t.minutes), h('small', null, 'minutes')), 1),
         rise(h('p', { class: 'lede' }, first
-          ? `On the songs you added in ${year}. That's about ${count(t.hours, 'hour')} of music.`
+          ? `On the songs you added in ${year}${streamed && `, and everything you played on ${streamed}`}. That's about ${count(t.hours, 'hour')} of music.`
           : `That's about ${count(t.hours, 'hour')}${t.hours >= 48 ? `, or ${nf1.format(t.hours / 24)} days,` : ''} of music.`), 2),
         pct != null && rise(h('p', { class: `delta ${pct >= 0 ? 'up' : 'down'}` }, `${pct >= 0 ? '▲' : '▼'} ${N(Math.abs(pct))}% compared with ${year - 1}`), 3),
+        streamed && rise(split(r), 3),
         first && t.allTimeMinutesOfOlderSongs > 0 && rise(h('div', { class: 'aside' },
           'Older songs you still played add up to ', h('b', null, `${N(t.allTimeMinutesOfOlderSongs)} minutes`),
           ' over all time. Rewound started counting this year, so it can\'t tell which of those plays were in ', String(year), '. Next year it can.'), 3),
@@ -280,7 +303,7 @@
 
     // 11–15. Discoveries and the rest
     if (r.newDiscoveries.length) page('discoveries', 'New discoveries', 'green', () => [
-      head('New discoveries', `${count(r.newDiscoveries.length, 'new artist')} in ${year}`, `Artists you'd never played before ${year}, by plays.`),
+      head('New discoveries', `${count(r.newDiscoveries.length, 'new artist')} in ${year}`, `Artists you'd never played ${streamed ? 'in your library ' : ''}before ${year}, by plays.`),
       list(r.newDiscoveries.slice(0, 10), { lead: true }),
     ]);
 
@@ -358,15 +381,15 @@
     const t = r.totals;
     const finds = r.finds || [], years = r.years || [], mass = r.massAdditions || [];
     const since = date(r.countingSince);
-    const by = 'By every play your iPhone and iTunes remember';
+    const streamed = servicesIn(r);
+    const by = `By every play your iPhone and iTunes remember${streamed && `, and your ${streamed} listening`}`;
 
     page('intro', 'All time', 'hero', () => [
       rise(h('p', { class: 'kicker' }, 'Rewound'), 0),
       rise(h('h1', null, `${who} all-time`, h('br'), 'Rewind'), 1),
-      rise(h('p', { class: 'lede' }, `Every play your iPhone and iTunes remember, up to ${date(r.upTo)}, and when you found the music in your library.`), 2),
+      rise(h('p', { class: 'lede' }, `Every play your iPhone and iTunes remember, up to ${date(r.upTo)}, ${streamed && `your ${streamed} listening, `}and when you found the music in your library.`), 2),
       rise(h('p', null, h('span', { class: 'badge' }, 'All time')), 3),
-      (r.leftOut || []).length > 0 && rise(h('div', { class: 'aside' },
-        'Leaving out ', ...joined(r.leftOut.map(n => h('b', null, n))), ` (${count(r.leftOutSongs, 'song')}). You can change this in Settings.`), 3),
+      rise(leftOut(r), 3),
       h('p', { class: 'fine', style: { 'margin-top': 'auto' } }, 'Press the right arrow, or the button on the right, to start.'),
     ]);
 
@@ -374,6 +397,7 @@
       rise(h('p', { class: 'kicker' }, 'Minutes listened, all time'), 0),
       rise(h('div', { class: 'huge' }, N(t.minutes), h('small', null, 'minutes')), 1),
       rise(h('p', { class: 'lede' }, `That's about ${count(t.hours, 'hour')}${t.hours >= 48 ? `, or ${nf1.format(t.hours / 24)} days,` : ''} of music.`), 2),
+      streamed && rise(split(r), 3),
       rise(h('div', { class: 'aside' }, 'Rewound took its first snapshot on ', h('b', null, since),
         '. Plays from before that count here too, but there\'s no telling which year they were in.'), 3),
       h('div', { class: 'figs', style: { 'margin-top': 'auto', 'padding-top': '18px' } },
@@ -425,9 +449,9 @@
           tip: [h('b', null, count(y.minutes, 'minute')), h('div', null, `${y.year}${y.soFar ? ' so far' : ''}: ${count(y.plays, 'play')} of ${count(y.songs, 'song')}`),
             y.topSong && h('div', { class: 'k' }, `#1 song: ${y.topSong.title} · ${y.topSong.subtitle}`),
             y.topArtist && h('div', { class: 'k' }, `#1 artist: ${y.topArtist.title}`),
-            y.firstYear && h('div', { class: 'k' }, `Only the songs added in ${y.year}: there's no snapshot from the start of it`)],
+            y.firstYear && h('div', { class: 'k' }, `Only the songs added in ${y.year}${y.streamed ? `, and ${streamed}` : ''}: there's no snapshot from the start of it`)],
         }))),
-        some && h('div', { class: 'key' }, h('span', null, h('i'), 'The whole year'), h('span', null, h('i', { class: 'est' }), 'Only the songs added that year (no snapshot from its start)')),
+        some && h('div', { class: 'key' }, h('span', null, h('i'), 'The whole year'), h('span', null, h('i', { class: 'est' }), `Only the songs added that year${years.some(y => y.firstYear && y.streamed) ? `, and ${streamed}` : ''} (no snapshot from its start)`)),
         h('div', { class: 'tiles', style: { flex: 'none', 'margin-top': '14px' } }, years.slice(-4).map((y, k) => rise(h('div', { class: `tile${y.topSong ? '' : ' empty'}` },
           h('div', { class: 'mo' }, `${y.year}${y.soFar ? ' so far' : ''}`),
           h('div', { class: 't', title: y.topSong && y.topSong.title }, y.topSong ? y.topSong.title : 'No #1 song'),

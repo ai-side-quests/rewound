@@ -10,6 +10,7 @@ using Rewound.Core.Migration;
 using Rewound.Core.Playlists;
 using Rewound.Core.Snapshots;
 using Rewound.Core.Storage;
+using Rewound.Core.Streaming;
 using Rewound.Core.Sync;
 using Rewound.Core.Wrapped;
 using Rewound.Device;
@@ -58,6 +59,10 @@ public static class Program
                                       them back in the iTunes playlist (iTunes must be open). Without --apply
                                       it's a dry run
           exclude list | add <artist|track|playlist> <value> | remove <kind> <value>
+          streaming [status] | add <zip|folder> | on | off | holidays [in|out] | remove
+                                      Your own Spotify listening, from Spotify's "Download your data", counted with
+                                      your library's plays (Rewound playlists stay library-only). "holidays out"
+                                      leaves out Christmas, Halloween and other holiday songs, found by title
           share-file [--year N] [--name <name>] [--out <file>]
                                       Your year's highlights as a share file (Name 2026.rewound) to send to friends:
                                       top 50s, totals and minutes by month; no library, paths or device IDs
@@ -103,6 +108,7 @@ public static class Program
                 "playlists" => Playlists(store, args),
                 "put-back" => PutBack(store, args),
                 "exclude" => Exclude(store, args),
+                "streaming" => Streaming(store, args),
                 "share-file" => ShareFileCommand(store, args),
                 "friends" => Friends(store, args),
                 "compare" => Compare(store, args),
@@ -305,7 +311,7 @@ public static class Program
 
     static int Playlists(RewoundStore store, Args args)
     {
-        var report = BuildReport(store, args);
+        var report = BuildReport(store, args, includeStreaming: false);
         RewoundPlaylistKind Kind(string value) => Enum.TryParse<RewoundPlaylistKind>(value, ignoreCase: true, out var k)
             ? k : throw new ArgumentException($"There's no playlist kind \"{value}\".");
         if (args.Option("--on") is { } on) { RewoundPlaylists.SetOn(store, Kind(on), true); Console.WriteLine($"{Kind(on)} is on."); return 0; }
@@ -485,13 +491,13 @@ public static class Program
         return 0;
     }
 
-    static WrappedReport BuildReport(RewoundStore store, Args args)
+    static WrappedReport BuildReport(RewoundStore store, Args args, bool includeStreaming = true)
     {
         var snapshots = store.Snapshots();
         if (snapshots.Count == 0) throw new InvalidOperationException("There are no snapshots yet. Run \"rewound snapshot\" or \"rewound migrate\" first.");
         int year = args.Option("--year") is { } y ? int.Parse(y) : snapshots[^1].TakenAt.LocalDateTime.Year;
         long? end = args.Option("--end") is { } e ? long.Parse(e.TrimStart('#')) : null;
-        return new WrappedBuilder(store).Build(new WrappedOptions { Year = year, EndSnapshotId = end, CountSource = CountSourceSetting(store) });
+        return new WrappedBuilder(store).Build(new WrappedOptions { Year = year, EndSnapshotId = end, CountSource = CountSourceSetting(store), IncludeStreaming = includeStreaming });
     }
 
     static void PrintSummary(WrappedReport r)
@@ -500,7 +506,7 @@ public static class Program
             (r.Mode == "firstYear" ? "first year (no New Year's snapshot)" : $"{r.Period.From.LocalDateTime:MM/dd/yyyy} to {r.Period.To.LocalDateTime:MM/dd/yyyy}"));
         if (r.Mode == "firstYear")
         {
-            Console.WriteLine($"  Songs added this year: {r.Totals.Minutes:N0} minutes ({r.Totals.Hours:N0} hours), {r.Totals.Plays:N0} plays of {r.Totals.Songs:N0} songs");
+            Console.WriteLine($"  Songs added this year{string.Concat(r.Streaming.Select(s => $", and {s.Service}"))}: {r.Totals.Minutes:N0} minutes ({r.Totals.Hours:N0} hours), {r.Totals.Plays:N0} plays of {r.Totals.Songs:N0} songs");
             Console.WriteLine($"  Older songs still playing: {r.Totals.AllTimeMinutesOfOlderSongs:N0} minutes all-time");
         }
         else
@@ -559,6 +565,53 @@ public static class Program
     }
 
     // ------------------------------------------------------------------ friends
+
+    static int Streaming(RewoundStore store, Args args)
+    {
+        string action = args.Next() ?? "status";
+        switch (action)
+        {
+            case "status":
+                var services = store.StreamedServices();
+                if (services.Count == 0)
+                {
+                    Console.WriteLine($"No streaming history yet. Get your Spotify data at {StreamingHistory.SpotifyDownloadPage}");
+                    Console.WriteLine("(tick \"Extended streaming history\"), then: rewound streaming add <the zip>");
+                    return 0;
+                }
+                foreach (var s in services)
+                    Console.WriteLine($"  {s.Service}: {s.Plays:N0} plays, {s.Ms / 60000.0:N0} minutes, {s.First.LocalDateTime:MM/dd/yyyy} to {s.Last.LocalDateTime:MM/dd/yyyy}");
+                Console.WriteLine(StreamingHistory.IsOn(store) ? "It counts in your Rewind." : "It's switched off, so it doesn't count in your Rewind (rewound streaming on).");
+                return 0;
+            case "add":
+                string path = args.Next() ?? throw new ArgumentException("Usage: rewound streaming add <zip|folder>");
+                var r = StreamingHistory.AddSpotify(store, path);
+                Console.WriteLine(r.Added == 0
+                    ? "There's nothing new in that download: the extended history you added before covers all of it."
+                    : $"Added {r.Plays:N0} {r.Service} plays, {r.From.LocalDateTime:MM/dd/yyyy} to {r.To.LocalDateTime:MM/dd/yyyy} ({(r.Detailed ? "extended history" : "account data")}).");
+                return 0;
+            case "on" or "off":
+                StreamingHistory.SetOn(store, action == "on");
+                Console.WriteLine(action == "on" ? "Streaming history counts in your Rewind." : "Your Rewind is about your library only.");
+                return 0;
+            case "holidays":
+                if (args.Next() is { } which)
+                {
+                    if (which is not ("in" or "out")) return Fail("Usage: rewound streaming holidays [in|out]");
+                    StreamingHistory.SetLeaveOutHolidays(store, which == "out");
+                }
+                var holidays = StreamingHistory.FoundHolidays(store);
+                foreach (var (title, artist, count) in holidays) Console.WriteLine($"  {count,3}  {title} – {artist}");
+                Console.WriteLine($"{holidays.Sum(x => x.Plays):N0} plays of {holidays.Count:N0} holiday songs you streamed are {(StreamingHistory.LeavesOutHolidays(store) ? "left out of" : "counted in")} your Rewind.");
+                return 0;
+            case "remove":
+                StreamingHistory.Remove(store, StreamingHistory.Spotify);
+                Console.WriteLine("Your Spotify history is removed from Rewound.");
+                return 0;
+            default:
+                return Fail($"Unknown streaming action \"{action}\".");
+        }
+    }
 
     static int ShareFileCommand(RewoundStore store, Args args)
     {

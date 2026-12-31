@@ -63,7 +63,8 @@ public sealed class ShareFile
         Source = ShareSources.Rewound,
         Note = r.TopListsFrom switch
         {
-            "exact" => $"Rewound's first year: the top lists count only songs added in {r.Year}.",
+            "exact" => $"Rewound's first year: the top lists count only songs added in {r.Year}" +
+                       (r.Streaming.Count > 0 ? $", and {WrappedBuilder.Join(r.Streaming.Select(s => s.Service).ToList())}." : "."),
             "allTime" => "Rewound's first year: the top lists are by all-time plays.",
             _ => null,
         },

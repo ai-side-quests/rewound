@@ -11,6 +11,7 @@ namespace Rewound.Core.Wrapped;
 public sealed class Exclusions
 {
     readonly HashSet<long> _tracks = [];
+    HashSet<string> _artists = [];
 
     public IReadOnlyCollection<long> TrackIds => _tracks;
 
@@ -18,6 +19,9 @@ public sealed class Exclusions
     public IReadOnlyList<string> Names { get; private init; } = [];
 
     public bool IsExcluded(long trackId) => _tracks.Contains(trackId);
+
+    /// <summary>For songs that aren't in the library (streamed ones), which have no track ID to look up.</summary>
+    public bool IsArtistExcluded(string artist) => _artists.Contains(TrackKey.Normalize(artist));
 
     public static Exclusions Resolve(RewoundStore store, IReadOnlyDictionary<long, TrackRow> tracks)
     {
@@ -30,6 +34,7 @@ public sealed class Exclusions
         var keys = rows.Where(r => r.Kind == ExclusionKinds.Track).Select(r => r.Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var playlistNames = rows.Where(r => r.Kind == ExclusionKinds.Playlist).Select(r => r.Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        result._artists = artists;
         foreach (var t in tracks.Values)
         {
             if (artists.Contains(TrackKey.Normalize(t.Artist)) || artists.Contains(TrackKey.Normalize(t.AlbumArtist))

@@ -7,6 +7,15 @@ public static class Releases
 {
     public static IReadOnlyList<Release> All { get; } =
     [
+        new("0.13.0", new DateOnly(2026, 12, 30), "Your Spotify listening counts too",
+        [
+            "If you also listen on Spotify, those plays can now count together with your library in your Rewind: minutes, plays, top songs, artists, albums and genres, and your months. The all-time view and your share file include them too, and the minutes page shows how much came from each.",
+            "Settings has a new Music you stream card. Get your Spotify data opens the Spotify page where you ask for your history, and Add your Spotify data reads the zip Spotify sends you. Rewound never signs in to Spotify.",
+            "Adding a newer download, or the same one twice, never counts a play twice. A song you have in your library and also stream is one song, with its plays added up.",
+            "Leave out holiday songs keeps the Christmas, Halloween and other holiday songs you play on Spotify out of your stats. Rewound finds them by their titles and shows you which ones, since it can miss one or catch a wrong one. It's off until you turn it on.",
+            "Most Obsessed, new discoveries, comebacks, most skipped and the Rewound playlists stay about your library. You can switch your Spotify history off or remove it any time.",
+            "Fixed: the minutes on Home and in your Rewind could differ by 1.",
+        ]),
         new("0.12.0", new DateOnly(2026, 12, 25), "Songs a sync took out",
         [
             "If you buy a song on your iPhone and add it to a playlist there, iTunes' next sync can take it out of the playlist again, because it hasn't matched the song to its own copy yet. Rewound now notices: the Playlists page lists those songs, and the snapshot that finds them says so.",

@@ -96,6 +96,86 @@
                 </StackPanel>
             </Border>
 
+            <!-- ===== Streaming ===== -->
+            <Border Style="{StaticResource PageCard}" DataContext="{Binding Streaming}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Music you stream"/>
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,12"
+                               Text="Listen on Spotify too? Add your history from there, and it counts together with your library in your Rewind: minutes, plays, top lists and months. Rewound only reads the file you download; it doesn't sign in to Spotify."/>
+
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,4"
+                               Text="1.  Open Spotify's page, tick &quot;Extended streaming history&quot; and ask for it. Tick &quot;Account data&quot; too if you don't want to wait: it covers only the past year, but takes about 5 days instead of up to 30."/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,4"
+                               Text="2.  Spotify emails you to confirm it, and again when the download is ready."/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                               Text="3.  Add the zip here, as it is. Do it again after New Year's for the rest of the year; nothing is counted twice."/>
+
+                    <WrapPanel>
+                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding GetDataCommand}" Margin="0,0,8,8"
+                                ToolTip="Opens Spotify's Download your data page in your browser">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE8A7;" Margin="0,0,8,0"/>
+                                <TextBlock Text="Get your Spotify data"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding AddZipCommand}" Margin="0,0,8,8">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" Margin="0,0,8,0"/>
+                                <TextBlock Text="Add your Spotify data…"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource LinkButton}" Content="or a folder of it" Command="{Binding AddFolderCommand}"
+                                VerticalAlignment="Center" Margin="4,0,0,8"/>
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="Reading your Spotify history… (a big download can take a minute)" Margin="0,4,0,0"
+                               Visibility="{Binding IsBusy, Converter={StaticResource Visible}}"/>
+                    <Border Style="{StaticResource Banner}" Tag="{Binding MessageTone}" Margin="0,4,0,0" Visibility="{Binding HasMessage, Converter={StaticResource Visible}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Dismiss" VerticalAlignment="Top" Margin="12,0,0,0"
+                                    Command="{Binding DismissMessageCommand}"/>
+                            <TextBlock TextWrapping="Wrap" Text="{Binding Message}"/>
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Margin="0,10,0,0" Visibility="{Binding HasData, Converter={StaticResource Visible}}">
+                        <Border Style="{StaticResource TableRow}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Remove" Margin="16,0,0,0" Command="{Binding RemoveCommand}"/>
+                                <Border DockPanel.Dock="Left" Style="{StaticResource Pill}" Tag="good" Margin="0,0,10,0" MinWidth="64">
+                                    <TextBlock Text="Spotify" HorizontalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </DockPanel>
+                        </Border>
+                        <DockPanel Margin="0,14,0,0">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" IsChecked="{Binding IsOn}"
+                                      AutomationProperties.Name="Count it in my Rewind"/>
+                            <StackPanel>
+                                <TextBlock Text="Count it in my Rewind"/>
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="Off: your Rewind is about your library only, and your Spotify history waits here. Rewound playlists, Most Obsessed and new discoveries are always about your library."/>
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Margin="0,14,0,0">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="24,0,0,0" IsChecked="{Binding LeaveOutHolidays}"
+                                      AutomationProperties.Name="Leave out holiday songs"/>
+                            <StackPanel>
+                                <TextBlock Text="Leave out holiday songs"/>
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="Christmas, Halloween and other holiday songs you play on Spotify. Rewound finds them by their titles, so it can miss one or catch a wrong one. For the ones in your library, use &quot;Left out of your stats&quot; below."/>
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding HolidayText}" VerticalAlignment="Center"/>
+                                    <Button Style="{StaticResource LinkButton}" Content="{Binding HolidaysLinkText}" Margin="10,0,0,0" FontSize="{DynamicResource CaptionSize}"
+                                            VerticalAlignment="Center" Command="{Binding ToggleHolidaysCommand}" Visibility="{Binding HasHolidays, Converter={StaticResource Visible}}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Caption}" Text="{Binding HolidaySongs}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Visibility="{Binding ShowHolidays, Converter={StaticResource Visible}}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- ===== Exclusions ===== -->
             <Border Style="{StaticResource PageCard}" DataContext="{Binding Exclusions}">
                 <StackPanel>
